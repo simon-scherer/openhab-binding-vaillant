@@ -1,7 +1,7 @@
 name: Build
 
 # Builds the binding with Maven inside an openhab-addons checkout of OPENHAB_VERSION.
-# The binding has its own version (<version> in pom.xml, e.g. 0.9.1), independent of the openHAB version.
+# The binding has its own version (<binding.version> in pom.xml, e.g. 0.9.1), independent of the openHAB version.
 # A release is created for a pushed tag v<version> or a manual run with that tag; the tag must match pom.xml.
 # Tags/versions starting with 0. become pre-releases.
 
@@ -35,8 +35,8 @@ jobs:
 
       - name: Read binding version
         run: |
-          VERSION=$(grep -A2 "<artifactId>$BUNDLE</artifactId>" binding/pom.xml | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -1)
-          test -n "$VERSION" || { echo "::error::No <version> after <artifactId>$BUNDLE</artifactId> in pom.xml"; exit 1; }
+          VERSION=$(sed -n 's:.*<binding.version>\(.*\)</binding.version>.*:\1:p' binding/pom.xml | head -1)
+          test -n "$VERSION" || { echo "::error::No <binding.version> in pom.xml"; exit 1; }
           echo "BINDING_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Binding version $VERSION, openHAB $OPENHAB_VERSION"
 
@@ -59,29 +59,35 @@ jobs:
         run: |
           cp -r binding openhab-addons/bundles/$BUNDLE
           rm -rf openhab-addons/bundles/$BUNDLE/.git openhab-addons/bundles/$BUNDLE/.github
-          # only the parent version follows OPENHAB_VERSION; the binding keeps its own version
           sed -i "0,/<version>[^<]*<\/version>/s//<version>${OPENHAB_VERSION}<\/version>/" openhab-addons/bundles/$BUNDLE/pom.xml
           sed -i "0,/<modules>/s||<modules>\n    <module>$BUNDLE</module>|" openhab-addons/bundles/pom.xml
 
       - name: Build and test
         working-directory: openhab-addons
-        run: mvn -B clean install -pl :$BUNDLE -am -DskipChecks=false -Dspotless.check.skip=true
+        run: mvn -B clean install -pl :$BUNDLE -am -Dspotless.check.skip=true
+
+      - name: Name the JAR after the binding version
+        run: |
+          jar=$(ls openhab-addons/bundles/$BUNDLE/target/$BUNDLE-*.jar | grep -v -e sources -e javadoc | head -1)
+          bv=$(unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Bundle-Version: //p')
+          echo "Bundle-Version in $jar: $bv"
+          test "$bv" = "$BINDING_VERSION" || { echo "::error::Bundle-Version $bv does not match binding version $BINDING_VERSION"; exit 1; }
+          mkdir -p out && cp "$jar" out/$BUNDLE-$BINDING_VERSION.jar
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: org.openhab.binding.myvaillant-${{ env.BINDING_VERSION }}
-          path: openhab-addons/bundles/org.openhab.binding.myvaillant/target/org.openhab.binding.myvaillant-${{ env.BINDING_VERSION }}.jar
+          path: out/*.jar
 
       - name: Check release tag
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         run: |
           TAG="${{ inputs.release || github.ref_name }}"
           if [ "$TAG" != "v$BINDING_VERSION" ]; then
-            echo "::error::Tag $TAG does not match the version in pom.xml (v$BINDING_VERSION)"
+            echo "::error::Tag $TAG does not match the <binding.version> in pom.xml (v$BINDING_VERSION)"
             exit 1
           fi
-          cp openhab-addons/bundles/$BUNDLE/target/$BUNDLE-$BINDING_VERSION.jar .
 
       - name: Create release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
@@ -91,7 +97,7 @@ jobs:
           name: ${{ inputs.release || github.ref_name }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ startsWith(env.BINDING_VERSION, '0.') }}
-          files: org.openhab.binding.myvaillant-*.jar
+          files: out/*.jar
           generate_release_notes: true
           body: |
             myVAILLANT binding for openHAB. Version ${{ env.BINDING_VERSION }}, built for openHAB ${{ env.OPENHAB_VERSION }} (works with openHAB 5.2.x).

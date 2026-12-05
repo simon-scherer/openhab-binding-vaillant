@@ -8,7 +8,23 @@
     <version>5.2.5</version>
   </parent>
   <artifactId>org.openhab.binding.myvaillant</artifactId>
-  <!-- Version of the binding itself, independent of the openHAB version (parent) -->
-  <version>0.1.9</version>
   <name>openHAB Add-ons :: Bundles :: myVAILLANT Binding</name>
+
+  <properties>
+    <!-- Version of the binding itself, independent of the openHAB version (parent version above) -->
+    <binding.version>0.1.9</binding.version>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>biz.aQute.bnd</groupId>
+        <artifactId>bnd-maven-plugin</artifactId>
+        <configuration>
+          <bnd><![CDATA[${oh.bndDefaults}
+Bundle-Version: ${binding.version}]]></bnd>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

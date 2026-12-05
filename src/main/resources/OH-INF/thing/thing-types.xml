@@ -172,7 +172,7 @@
 				<default>365</default>
 				<advanced>true</advanced>
 			</parameter>
-			<parameter name="awaySetpoint" type="decimal" min="5" max="30" step="0.5" unit="°C">
+			<parameter name="awaySetpoint" type="decimal" min="5" max="30" step="0.5" unit="Cel">
 				<label>Away Mode Setpoint</label>
 				<description>Room temperature during away mode, only used by multiMATIC (VRC 700) controllers</description>
 				<default>15</default>

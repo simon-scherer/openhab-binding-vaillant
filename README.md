@@ -24,8 +24,15 @@ German documentation: [README_de.md](README_de.md).
 
 ## Installation
 
-Download the JAR from the [releases](https://github.com/simon-scherer/openhab-binding-vaillant/releases) and copy it
-into the `addons` folder of openHAB.
+Download `org.openhab.binding.myvaillant-<version>.jar` from the
+[releases](https://github.com/simon-scherer/openhab-binding-vaillant/releases) and copy it into the `addons` folder of
+openHAB.
+
+## Versioning
+
+The binding has its own version number (e.g. 0.1.9), independent of the openHAB version: the third digit for fixes, the
+second for new features. Each release states the openHAB version it was built for. When replacing the JAR, remove
+the old `org.openhab.binding.myvaillant-*.jar` from the `addons` folder first, otherwise openHAB may load both versions.
 
 ## Supported Things
 

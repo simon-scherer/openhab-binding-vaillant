@@ -8,5 +8,7 @@
     <version>5.2.5</version>
   </parent>
   <artifactId>org.openhab.binding.myvaillant</artifactId>
+  <!-- Version of the binding itself, independent of the openHAB version (parent) -->
+  <version>0.1.9</version>
   <name>openHAB Add-ons :: Bundles :: myVAILLANT Binding</name>
 </project>

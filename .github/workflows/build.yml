@@ -1,5 +1,10 @@
 name: Build
 
+# Builds the binding with Maven inside an openhab-addons checkout of OPENHAB_VERSION.
+# The binding has its own version (<version> in pom.xml, e.g. 0.9.1), independent of the openHAB version.
+# A release is created for a pushed tag v<version> or a manual run with that tag; the tag must match pom.xml.
+# Tags/versions starting with 0. become pre-releases.
+
 on:
   push:
     branches: [ main ]
@@ -8,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Create a release with this version tag (e.g. v0.9.0); leave empty for a normal build"
+        description: "Create a release with this tag, e.g. v0.1.9 (must match the version in pom.xml); empty = build only"
         required: false
         default: ""
 
@@ -17,6 +22,7 @@ permissions:
 
 env:
   OPENHAB_VERSION: "5.2.5"
+  BUNDLE: org.openhab.binding.myvaillant
 
 jobs:
   build:
@@ -26,6 +32,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: binding
+
+      - name: Read binding version
+        run: |
+          VERSION=$(grep -A2 "<artifactId>$BUNDLE</artifactId>" binding/pom.xml | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -1)
+          test -n "$VERSION" || { echo "::error::No <version> after <artifactId>$BUNDLE</artifactId> in pom.xml"; exit 1; }
+          echo "BINDING_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Binding version $VERSION, openHAB $OPENHAB_VERSION"
 
       - name: Checkout openHAB add-ons ${{ env.OPENHAB_VERSION }}
         uses: actions/checkout@v4
@@ -44,27 +57,31 @@ jobs:
 
       - name: Add binding to the add-ons reactor
         run: |
-          cp -r binding openhab-addons/bundles/org.openhab.binding.myvaillant
-          rm -rf openhab-addons/bundles/org.openhab.binding.myvaillant/.git openhab-addons/bundles/org.openhab.binding.myvaillant/.github
-          sed -i "s#<version>[0-9.]*\(-SNAPSHOT\)\?</version>#<version>${OPENHAB_VERSION}</version>#" openhab-addons/bundles/org.openhab.binding.myvaillant/pom.xml
-          sed -i 's#<module>org.openhab.binding.modbus</module>#<module>org.openhab.binding.modbus</module>\n    <module>org.openhab.binding.myvaillant</module>#' openhab-addons/bundles/pom.xml
+          cp -r binding openhab-addons/bundles/$BUNDLE
+          rm -rf openhab-addons/bundles/$BUNDLE/.git openhab-addons/bundles/$BUNDLE/.github
+          # only the parent version follows OPENHAB_VERSION; the binding keeps its own version
+          sed -i "0,/<version>[^<]*<\/version>/s//<version>${OPENHAB_VERSION}<\/version>/" openhab-addons/bundles/$BUNDLE/pom.xml
+          sed -i "0,/<modules>/s||<modules>\n    <module>$BUNDLE</module>|" openhab-addons/bundles/pom.xml
 
       - name: Build and test
         working-directory: openhab-addons
-        run: mvn -B clean install -pl :org.openhab.binding.myvaillant -am -DskipChecks=false -Dspotless.check.skip=true
+        run: mvn -B clean install -pl :$BUNDLE -am -DskipChecks=false -Dspotless.check.skip=true
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: org.openhab.binding.myvaillant
-          path: openhab-addons/bundles/org.openhab.binding.myvaillant/target/org.openhab.binding.myvaillant-*.jar
+          name: org.openhab.binding.myvaillant-${{ env.BINDING_VERSION }}
+          path: openhab-addons/bundles/org.openhab.binding.myvaillant/target/org.openhab.binding.myvaillant-${{ env.BINDING_VERSION }}.jar
 
-      - name: Name the JAR after the version
+      - name: Check release tag
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         run: |
-          VERSION="${{ inputs.release || github.ref_name }}"
-          cp openhab-addons/bundles/org.openhab.binding.myvaillant/target/org.openhab.binding.myvaillant-${OPENHAB_VERSION}.jar \
-             "org.openhab.binding.myvaillant-${OPENHAB_VERSION}-${VERSION#v}.jar"
+          TAG="${{ inputs.release || github.ref_name }}"
+          if [ "$TAG" != "v$BINDING_VERSION" ]; then
+            echo "::error::Tag $TAG does not match the version in pom.xml (v$BINDING_VERSION)"
+            exit 1
+          fi
+          cp openhab-addons/bundles/$BUNDLE/target/$BUNDLE-$BINDING_VERSION.jar .
 
       - name: Create release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
@@ -73,10 +90,10 @@ jobs:
           tag_name: ${{ inputs.release || github.ref_name }}
           name: ${{ inputs.release || github.ref_name }}
           target_commitish: ${{ github.sha }}
-          prerelease: ${{ startsWith(inputs.release || github.ref_name, 'v0.') }}
+          prerelease: ${{ startsWith(env.BINDING_VERSION, '0.') }}
           files: org.openhab.binding.myvaillant-*.jar
           generate_release_notes: true
           body: |
-            myVAILLANT binding for openHAB ${{ env.OPENHAB_VERSION }}.
+            myVAILLANT binding for openHAB. Version ${{ env.BINDING_VERSION }}, built for openHAB ${{ env.OPENHAB_VERSION }} (works with openHAB 5.2.x).
             Tested with a Vaillant flexoTHERM exclusive, multiMATIC VRC 700 and sensoNET VR 921. Uses the unofficial myVAILLANT cloud API.
-            Installation: copy the JAR into the `addons` folder of openHAB. See README.md for configuration.
+            Installation: remove an older version of the binding from the `addons` folder of openHAB and copy this JAR into it. See README.md for configuration.

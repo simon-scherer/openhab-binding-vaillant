@@ -176,10 +176,10 @@ public class MyVaillantApi {
                     .POST(HttpRequest.BodyPublishers.ofString(formEncode(form))));
             code = extractCode(loginResponse);
             if (code == null) {
-                String location = loginResponse.headers().firstValue("Location").orElse("-");
+                String location = loginResponse.headers().firstValue("Location").orElse(null);
                 String error = extractLoginError(loginResponse.body());
                 logger.debug("Login failed: HTTP {}, location {}, ALTCHA sent: {}, cookies: {}, message: {}",
-                        loginResponse.statusCode(), location.replaceAll("code=[^&]*", "code=***"),
+                        loginResponse.statusCode(), location != null ? location.replaceAll("code=[^&]*", "code=***") : "-",
                         form.containsKey("altcha"), cookieNames(), error);
                 logger.trace("Login response body: {}", loginResponse.body());
                 if (error != null && isInvalidCredentials(error)) {
@@ -536,8 +536,7 @@ public class MyVaillantApi {
 
         int status = response.statusCode();
         String responseBody = response.body();
-        if ((status == 403 || status == 429) && responseBody != null
-                && responseBody.toLowerCase(Locale.ROOT).contains("quota")) {
+        if ((status == 403 || status == 429) && responseBody.toLowerCase(Locale.ROOT).contains("quota")) {
             // {"statusCode":403,"message":"Out of call volume quota. Quota will be replenished in 00:33:33."}
             Duration replenishedIn = parseQuotaReplenish(responseBody);
             logger.debug("{} {}: quota exhausted (HTTP {}): {}", method, url, status, abbreviate(responseBody));
@@ -553,7 +552,7 @@ public class MyVaillantApi {
         }
 
         String content = response.body();
-        if (content == null || content.isBlank()) {
+        if (content.isBlank()) {
             return new JsonObject();
         }
         try {

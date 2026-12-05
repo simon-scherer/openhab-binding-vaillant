@@ -1,0 +1,530 @@
+config:
+  label: Heizung Vaillant
+  sidebar: true
+  order: '20'
+  icon: "f7:flame"
+blocks:
+- component: oh-block
+  config:
+    title: Übersicht
+  slots:
+    default:
+    - component: oh-grid-row
+      config: {}
+      slots:
+        default:
+        - component: oh-grid-col
+          config:
+            width: '50'
+            medium: '33'
+            large: '20'
+          slots:
+            default:
+            - component: oh-label-card
+              config:
+                item: Vaillant_Aussentemperatur
+                title: Außen
+                icon: "oh:temperature"
+                fontSize: 26px
+                action: analyzer
+                actionAnalyzerItems:
+                - Vaillant_Aussentemperatur
+                iconColor: blue
+                footer: "=`24h-Mittel: ${items.Vaillant_Aussentemperatur24h.displayState || items.Vaillant_Aussentemperatur24h.state}`"
+        - component: oh-grid-col
+          config:
+            width: '50'
+            visible: "=items.Vaillant_Raumtemperatur.state !== 'UNDEF' && items.Vaillant_Raumtemperatur.state !== 'NULL'"
+            medium: '33'
+            large: '20'
+          slots:
+            default:
+            - component: oh-label-card
+              config:
+                item: Vaillant_Raumtemperatur
+                title: Raum
+                icon: "oh:temperature"
+                fontSize: 26px
+                action: analyzer
+                actionAnalyzerItems:
+                - Vaillant_Raumtemperatur
+                iconColor: orange
+                footer: "=`Soll: ${items.Vaillant_SollAktuell.displayState || items.Vaillant_SollAktuell.state}`"
+        - component: oh-grid-col
+          config:
+            width: '50'
+            visible: "=items.Vaillant_Raumtemperatur.state === 'UNDEF' || items.Vaillant_Raumtemperatur.state === 'NULL'"
+            medium: '33'
+            large: '20'
+          slots:
+            default:
+            - component: oh-label-card
+              config:
+                item: Vaillant_Vorlauf
+                title: Vorlauf
+                icon: "oh:temperature"
+                fontSize: 26px
+                action: analyzer
+                actionAnalyzerItems:
+                - Vaillant_Vorlauf
+                iconColor: orange
+                footer: "=`Soll: ${items.Vaillant_VorlaufSoll.displayState || items.Vaillant_VorlaufSoll.state}`"
+        - component: oh-grid-col
+          config:
+            width: '50'
+            medium: '33'
+            large: '20'
+          slots:
+            default:
+            - component: oh-label-card
+              config:
+                item: Vaillant_WWTemperatur
+                title: Warmwasser
+                icon: "oh:water"
+                fontSize: 26px
+                action: analyzer
+                actionAnalyzerItems:
+                - Vaillant_WWTemperatur
+                iconColor: red
+                footer: "=`Soll: ${items.Vaillant_WWSoll.displayState || items.Vaillant_WWSoll.state}`"
+        - component: oh-grid-col
+          config:
+            width: '50'
+            medium: '50'
+            large: '20'
+          slots:
+            default:
+            - component: oh-label-card
+              config:
+                item: Vaillant_Wasserdruck
+                title: Wasserdruck
+                icon: "oh:pressure"
+                fontSize: 26px
+                action: analyzer
+                actionAnalyzerItems:
+                - Vaillant_Wasserdruck
+                iconColor: teal
+                footer: "=`Wärmepumpe: ${items.Vaillant_Waermeerzeuger.displayState || items.Vaillant_Waermeerzeuger.state}`"
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '50'
+            large: '20'
+          slots:
+            default:
+            - component: oh-label-card
+              config:
+                item: Vaillant_ArbeitszahlGestern
+                title: Arbeitszahl gestern
+                icon: "oh:line"
+                fontSize: 26px
+                action: analyzer
+                actionAnalyzerItems:
+                - Vaillant_ArbeitszahlGestern
+                iconColor: green
+                footer: "=(Number.isFinite(Number.parseFloat(items.Vaillant_StromGestern.state)) ? `Strom gestern: ${items.Vaillant_StromGestern.displayState || items.Vaillant_StromGestern.state}` : 'Energiewerte\
+                  \ noch nicht verfügbar')"
+    - component: oh-grid-row
+      config: {}
+      slots:
+        default:
+        - component: oh-grid-col
+          config:
+            width: '100'
+            visible: "=items.Vaillant_Stoerung.state === 'ON'"
+          slots:
+            default:
+            - component: oh-label-card
+              config:
+                item: Vaillant_Fehlercodes
+                title: Störung
+                icon: "oh:siren"
+                iconColor: red
+                fontSize: 18px
+                background: rgba(255,0,0,0.12)
+- component: oh-block
+  config:
+    title: Steuerung
+  slots:
+    default:
+    - component: oh-grid-row
+      config: {}
+      slots:
+        default:
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '50'
+          slots:
+            default:
+            - component: oh-list-card
+              config:
+                title: Schalter
+                outline: true
+              slots:
+                default:
+                - component: oh-toggle-item
+                  config:
+                    item: Vaillant_WWEinmalladung
+                    title: Warmwasser Einmalladung
+                    icon: "oh:water"
+                - component: oh-toggle-item
+                  config:
+                    item: Vaillant_Abwesenheit
+                    title: Abwesenheit
+                    icon: "oh:suitcase"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_AbwesenheitEnde
+                    title: Abwesend bis
+                    icon: "oh:time"
+                    visible: "=items.Vaillant_Abwesenheit.state === 'ON'"
+                - component: oh-toggle-item
+                  config:
+                    item: Vaillant_QuickVeto
+                    title: Quick Veto
+                    icon: "oh:temperature"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_QuickVetoEnde
+                    title: Quick Veto bis
+                    icon: "oh:time"
+                    visible: "=items.Vaillant_QuickVeto.state === 'ON'"
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '50'
+          slots:
+            default:
+            - component: oh-list-card
+              config:
+                title: Betriebsarten
+                outline: true
+              slots:
+                default:
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_BetriebsartHeizen
+                    title: Heizen
+                    icon: "oh:heating"
+                    action: options
+                    actionItem: Vaillant_BetriebsartHeizen
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_BetriebsartKuehlen
+                    title: Kühlen
+                    icon: "oh:climate"
+                    action: options
+                    actionItem: Vaillant_BetriebsartKuehlen
+                    visible: "=items.Vaillant_BetriebsartKuehlen.state !== 'UNDEF' && items.Vaillant_BetriebsartKuehlen.state !== 'NULL'"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_WWBetriebsart
+                    title: Warmwasser
+                    icon: "oh:water"
+                    action: options
+                    actionItem: Vaillant_WWBetriebsart
+    - component: oh-grid-row
+      config: {}
+      slots:
+        default:
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '50'
+          slots:
+            default:
+            - component: oh-stepper-card
+              config:
+                item: Vaillant_WWSoll
+                title: Warmwasser Soll (°C)
+                min: 35
+                max: 70
+                step: 1
+                large: true
+                fill: true
+                autorepeat: true
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '50'
+          slots:
+            default:
+            - component: oh-stepper-card
+              config:
+                item: Vaillant_QuickVetoTemp
+                title: Quick-Veto-Temperatur (°C)
+                min: 5
+                max: 30
+                step: 0.5
+                large: true
+                fill: true
+                autorepeat: true
+- component: oh-block
+  config:
+    title: Details
+  slots:
+    default:
+    - component: oh-grid-row
+      config: {}
+      slots:
+        default:
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '50'
+            large: '33'
+          slots:
+            default:
+            - component: oh-list-card
+              config:
+                title: Zone 1
+                outline: true
+              slots:
+                default:
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Raumtemperatur
+                    title: Raumtemperatur
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Raumtemperatur
+                    visible: "=items.Vaillant_Raumtemperatur.state !== 'UNDEF' && items.Vaillant_Raumtemperatur.state !== 'NULL'"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Luftfeuchte
+                    title: Luftfeuchtigkeit
+                    icon: "oh:humidity"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Luftfeuchte
+                    visible: "=items.Vaillant_Luftfeuchte.state !== 'UNDEF' && items.Vaillant_Luftfeuchte.state !== 'NULL'"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_SollAktuell
+                    title: Aktuelle Solltemperatur
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_SollAktuell
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Heizstatus
+                    title: Heizstatus
+                    icon: "oh:heating"
+                    visible: "=items.Vaillant_Heizstatus.state !== 'UNDEF' && items.Vaillant_Heizstatus.state !== 'NULL'"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Sonderfunktion
+                    title: Sonderfunktion
+                    icon: "oh:settings"
+                - component: oh-stepper-item
+                  config:
+                    item: Vaillant_WunschManuell
+                    title: Wunschtemperatur Manuell
+                    icon: "oh:temperature"
+                    min: 5
+                    max: 30
+                    step: 0.5
+                    autorepeat: true
+                - component: oh-stepper-item
+                  config:
+                    item: Vaillant_Absenktemperatur
+                    title: Absenktemperatur
+                    icon: "oh:temperature"
+                    min: 5
+                    max: 30
+                    step: 0.5
+                    autorepeat: true
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '50'
+            large: '33'
+          slots:
+            default:
+            - component: oh-list-card
+              config:
+                title: Heizkreis 1
+                outline: true
+              slots:
+                default:
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_HeizkreisStatus
+                    title: Status
+                    icon: "oh:heating"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Vorlauf
+                    title: Vorlauf
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Vorlauf
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_VorlaufSoll
+                    title: Vorlauf Soll
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_VorlaufSoll
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Heizkurve
+                    title: Heizkurve
+                    icon: "oh:line"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Heizkurve
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_VorlaufMin
+                    title: Min. Vorlauf
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_VorlaufMin
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_VorlaufMax
+                    title: Max. Vorlauf
+                    icon: "oh:temperature"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Heizgrenze
+                    title: Heizgrenze Außentemp.
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Heizgrenze
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_EnergiemanagerKreis
+                    title: Energiemanager
+                    icon: "oh:settings"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_KuehlenErlaubt
+                    title: Kühlen erlaubt
+                    icon: "oh:climate"
+        - component: oh-grid-col
+          config:
+            width: '100'
+            medium: '100'
+            large: '33'
+          slots:
+            default:
+            - component: oh-list-card
+              config:
+                title: Energie gestern
+                outline: true
+              slots:
+                default:
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_StromGestern
+                    title: Strom
+                    icon: "oh:poweroutlet"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_StromGestern
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_UmweltGestern
+                    title: Umweltenergie
+                    icon: "oh:sun"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_UmweltGestern
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_WaermeGestern
+                    title: Wärme
+                    icon: "oh:fire"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_WaermeGestern
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_ArbeitszahlGestern
+                    title: Arbeitszahl
+                    icon: "oh:line"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_ArbeitszahlGestern
+- component: oh-block
+  config:
+    title: Anlage
+  slots:
+    default:
+    - component: oh-grid-row
+      config: {}
+      slots:
+        default:
+        - component: oh-grid-col
+          config:
+            width: '100'
+          slots:
+            default:
+            - component: oh-list-card
+              config:
+                title: Status
+                outline: true
+              slots:
+                default:
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Online
+                    title: Internetmodul online
+                    icon: "oh:network"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Waermeerzeuger
+                    title: Wärmepumpe
+                    icon: "oh:heating"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Systemvorlauf
+                    title: Systemvorlauf
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Systemvorlauf
+                    visible: "=items.Vaillant_Systemvorlauf.state !== 'UNDEF' && items.Vaillant_Systemvorlauf.state !== 'NULL'"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Aussentemperatur24h
+                    title: Außentemperatur 24h-Mittel
+                    icon: "oh:temperature"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Aussentemperatur24h
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Wasserdruck
+                    title: Wasserdruck
+                    icon: "oh:pressure"
+                    action: analyzer
+                    actionAnalyzerItems:
+                    - Vaillant_Wasserdruck
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Stoerung
+                    title: Störung aktiv
+                    icon: "oh:siren"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_Fehlercodes
+                    title: Fehlercodes
+                    icon: "oh:error"
+                - component: oh-label-item
+                  config:
+                    item: Vaillant_WWSonderfunktion
+                    title: Sonderfunktion Warmwasser
+                    icon: "oh:settings"
+masonry: []
+grid: []
+canvas: []

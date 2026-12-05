@@ -1,0 +1,66 @@
+// myVAILLANT Binding - Items zu vaillant.things
+
+Group gVaillant              "Heizung Vaillant"           <heating>     ["HVAC"]
+Group gVaillantAnlage        "Anlage"                     <heating>     (gVaillant)  ["HVAC"]
+Group gVaillantZone          "Zone 1"                     <temperature> (gVaillant)  ["Thermostat"]
+Group gVaillantHeizkreis     "Heizkreis 1"                <heating>     (gVaillant)  ["HVAC"]
+Group gVaillantWarmwasser    "Warmwasser"                 <water>       (gVaillant)  ["WaterHeater"]
+
+// ---------------------------------------------------------------- Anlage
+Switch             Vaillant_Online              "Online"                              <network>     (gVaillantAnlage)    ["Status"]                     { channel="myvaillant:system:vaillant:anlage:online" }
+Number:Temperature Vaillant_Aussentemperatur    "Außentemperatur [%.1f °C]"           <temperature> (gVaillantAnlage)    ["Measurement","Temperature"]  { channel="myvaillant:system:vaillant:anlage:outdoorTemperature", unit="°C" }
+Number:Temperature Vaillant_Aussentemperatur24h "Außentemperatur 24h-Mittel [%.1f °C]" <temperature> (gVaillantAnlage)   ["Measurement","Temperature"]  { channel="myvaillant:system:vaillant:anlage:outdoorTemperatureAverage24h", unit="°C" }
+Number:Pressure    Vaillant_Wasserdruck         "Wasserdruck [%.1f bar]"              <pressure>    (gVaillantAnlage)    ["Measurement","Pressure"]     { channel="myvaillant:system:vaillant:anlage:waterPressure", unit="bar" }
+Number:Temperature Vaillant_Systemvorlauf       "Systemvorlauf [%.1f °C]"             <temperature> (gVaillantAnlage)    ["Measurement","Temperature"]  { channel="myvaillant:system:vaillant:anlage:systemFlowTemperature", unit="°C" }
+String             Vaillant_Waermeerzeuger      "Wärmepumpe [MAP(vaillant.map):%s]"   <heating>     (gVaillantAnlage)    ["Status"]                     { channel="myvaillant:system:vaillant:anlage:energyManagerState" }
+Switch             Vaillant_Abwesenheit         "Abwesenheit"                         <suitcase>    (gVaillantAnlage)    ["Switch"]                     { channel="myvaillant:system:vaillant:anlage:awayMode" }
+DateTime           Vaillant_AbwesenheitEnde     "Abwesenheit bis [%1$td.%1$tm.%1$tY %1$tH:%1$tM]" <time> (gVaillantAnlage) ["Status","Timestamp"]       { channel="myvaillant:system:vaillant:anlage:awayModeEnd" }
+Switch             Vaillant_Stoerung            "Störung aktiv"                       <siren>       (gVaillantAnlage)    ["Alarm"]                      { channel="myvaillant:system:vaillant:anlage:troubleCodeActive" }
+String             Vaillant_Fehlercodes         "Fehlercodes [%s]"                    <error>       (gVaillantAnlage)    ["Status"]                     { channel="myvaillant:system:vaillant:anlage:troubleCodes" }
+
+// Energie heute (Stand des letzten Abrufs, standardmäßig 01:30 – tagsüber daher meist 0)
+Number:Energy      Vaillant_StromHeizen         "Strom Heizen heute [%.2f kWh]"       <energy>      (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyConsumedHeating", unit="kWh" }
+Number:Energy      Vaillant_StromWarmwasser     "Strom Warmwasser heute [%.2f kWh]"   <energy>      (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyConsumedDhw", unit="kWh" }
+Number:Energy      Vaillant_UmweltHeizen        "Umweltenergie Heizen heute [%.2f kWh]" <energy>    (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyEnvironmentHeating", unit="kWh" }
+Number:Energy      Vaillant_UmweltWarmwasser    "Umweltenergie Warmwasser heute [%.2f kWh]" <energy> (gVaillantAnlage)   ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyEnvironmentDhw", unit="kWh" }
+Number:Energy      Vaillant_WaermeHeizen        "Wärme Heizen heute [%.2f kWh]"       <energy>      (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyGeneratedHeating", unit="kWh" }
+Number:Energy      Vaillant_WaermeWarmwasser    "Wärme Warmwasser heute [%.2f kWh]"   <energy>      (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyGeneratedDhw", unit="kWh" }
+Number             Vaillant_Arbeitszahl         "Arbeitszahl heute [%.2f]"            <line>        (gVaillantAnlage)    ["Calculation"]                { channel="myvaillant:system:vaillant:anlage:copToday" }
+
+// Energie gestern (vollständiger Vortag, einmal täglich um 01:30 abgerufen)
+Number:Energy      Vaillant_StromGestern        "Strom gestern [%.1f kWh]"            <energy>      (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyConsumedYesterday", unit="kWh" }
+Number:Energy      Vaillant_UmweltGestern       "Umweltenergie gestern [%.1f kWh]"    <energy>      (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyEnvironmentYesterday", unit="kWh" }
+Number:Energy      Vaillant_WaermeGestern       "Wärme gestern [%.1f kWh]"            <energy>      (gVaillantAnlage)    ["Measurement","Energy"]       { channel="myvaillant:system:vaillant:anlage:energyGeneratedYesterday", unit="kWh" }
+Number             Vaillant_ArbeitszahlGestern  "Arbeitszahl gestern [%.2f]"          <line>        (gVaillantAnlage)    ["Calculation"]                { channel="myvaillant:system:vaillant:anlage:copYesterday" }
+
+// ---------------------------------------------------------------- Zone 1
+Number:Temperature   Vaillant_Raumtemperatur     "Raumtemperatur [%.1f °C]"           <temperature> (gVaillantZone)      ["Measurement","Temperature"]  { channel="myvaillant:zone:vaillant:zone1:currentTemperature", unit="°C" }
+Number:Dimensionless Vaillant_Luftfeuchte        "Luftfeuchtigkeit [%.0f %%]"         <humidity>    (gVaillantZone)      ["Measurement","Humidity"]     { channel="myvaillant:zone:vaillant:zone1:currentHumidity", unit="%" }
+Number:Temperature   Vaillant_SollAktuell        "Aktuelle Solltemperatur [%.1f °C]"  <temperature> (gVaillantZone)      ["Setpoint","Temperature"]     { channel="myvaillant:zone:vaillant:zone1:desiredTemperature", unit="°C" }
+String               Vaillant_Heizstatus         "Heizstatus [MAP(vaillant.map):%s]"  <heating>     (gVaillantZone)      ["Status"]                     { channel="myvaillant:zone:vaillant:zone1:heatingState" }
+String               Vaillant_Sonderfunktion     "Sonderfunktion [MAP(vaillant.map):%s]" <settings> (gVaillantZone)      ["Status"]                     { channel="myvaillant:zone:vaillant:zone1:specialFunction" }
+String               Vaillant_BetriebsartHeizen  "Betriebsart Heizen [MAP(vaillant.map):%s]" <heating> (gVaillantZone)   ["Control","Mode"]             { channel="myvaillant:zone:vaillant:zone1:heatingMode" }
+Number:Temperature   Vaillant_WunschManuell      "Wunschtemperatur Manuell [%.1f °C]" <temperature> (gVaillantZone)      ["Setpoint","Temperature"]     { channel="myvaillant:zone:vaillant:zone1:manualSetpoint", unit="°C" }
+Number:Temperature   Vaillant_Absenktemperatur   "Absenktemperatur [%.1f °C]"         <temperature> (gVaillantZone)      ["Setpoint","Temperature"]     { channel="myvaillant:zone:vaillant:zone1:setBackTemperature", unit="°C" }
+Switch               Vaillant_QuickVeto          "Quick Veto"                         <switch>      (gVaillantZone)      ["Switch"]                     { channel="myvaillant:zone:vaillant:zone1:quickVeto" }
+Number:Temperature   Vaillant_QuickVetoTemp      "Quick-Veto-Temperatur [%.1f °C]"    <temperature> (gVaillantZone)      ["Setpoint","Temperature"]     { channel="myvaillant:zone:vaillant:zone1:quickVetoTemperature", unit="°C" }
+DateTime             Vaillant_QuickVetoEnde      "Quick Veto bis [%1$tH:%1$tM]"       <time>        (gVaillantZone)      ["Status","Timestamp"]         { channel="myvaillant:zone:vaillant:zone1:quickVetoEnd" }
+String               Vaillant_BetriebsartKuehlen "Betriebsart Kühlen [MAP(vaillant.map):%s]" <climate> (gVaillantZone)   ["Control","Mode"]             { channel="myvaillant:zone:vaillant:zone1:coolingMode" }
+
+// ---------------------------------------------------------------- Heizkreis 1
+String             Vaillant_HeizkreisStatus     "Heizkreis [MAP(vaillant.map):%s]"    <heating>     (gVaillantHeizkreis) ["Status"]                     { channel="myvaillant:circuit:vaillant:heizkreis1:circuitState" }
+Number:Temperature Vaillant_Vorlauf             "Vorlauf [%.1f °C]"                   <temperature> (gVaillantHeizkreis) ["Measurement","Temperature"]  { channel="myvaillant:circuit:vaillant:heizkreis1:flowTemperature", unit="°C" }
+Number:Temperature Vaillant_VorlaufSoll         "Vorlauf Soll [%.1f °C]"              <temperature> (gVaillantHeizkreis) ["Setpoint","Temperature"]     { channel="myvaillant:circuit:vaillant:heizkreis1:flowSetpoint", unit="°C" }
+Number             Vaillant_Heizkurve           "Heizkurve [%.2f]"                    <line>        (gVaillantHeizkreis) ["Setpoint"]                   { channel="myvaillant:circuit:vaillant:heizkreis1:heatingCurve" }
+Number:Temperature Vaillant_VorlaufMin          "Min. Vorlauf [%.0f °C]"              <temperature> (gVaillantHeizkreis) ["Setpoint","Temperature"]     { channel="myvaillant:circuit:vaillant:heizkreis1:minFlowTemperature", unit="°C" }
+Number:Temperature Vaillant_VorlaufMax          "Max. Vorlauf [%.0f °C]"              <temperature> (gVaillantHeizkreis) ["Measurement","Temperature"]  { channel="myvaillant:circuit:vaillant:heizkreis1:maxFlowTemperature", unit="°C" }
+Number:Temperature Vaillant_Heizgrenze          "Heizgrenze Außentemp. [%.0f °C]"     <temperature> (gVaillantHeizkreis) ["Setpoint","Temperature"]     { channel="myvaillant:circuit:vaillant:heizkreis1:heatDemandLimit", unit="°C" }
+String             Vaillant_EnergiemanagerKreis "Energiemanager [%s]"                 <settings>    (gVaillantHeizkreis) ["Status"]                     { channel="myvaillant:circuit:vaillant:heizkreis1:calculatedState" }
+Switch             Vaillant_KuehlenErlaubt      "Kühlen erlaubt"                      <climate>     (gVaillantHeizkreis) ["Status"]                     { channel="myvaillant:circuit:vaillant:heizkreis1:coolingAllowed" }
+
+// ---------------------------------------------------------------- Warmwasser
+Number:Temperature Vaillant_WWTemperatur        "Warmwasser [%.0f °C]"                <temperature> (gVaillantWarmwasser) ["Measurement","Temperature"] { channel="myvaillant:dhw:vaillant:warmwasser:currentTemperature", unit="°C" }
+Number:Temperature Vaillant_WWSoll              "Warmwasser Soll [%.0f °C]"           <temperature> (gVaillantWarmwasser) ["Setpoint","Temperature"]    { channel="myvaillant:dhw:vaillant:warmwasser:setpoint", unit="°C" }
+String             Vaillant_WWBetriebsart       "Betriebsart Warmwasser [MAP(vaillant.map):%s]" <water> (gVaillantWarmwasser) ["Control","Mode"]        { channel="myvaillant:dhw:vaillant:warmwasser:operationMode" }
+Switch             Vaillant_WWEinmalladung      "Warmwasser Einmalladung"             <water>       (gVaillantWarmwasser) ["Switch"]                    { channel="myvaillant:dhw:vaillant:warmwasser:boost" }
+String             Vaillant_WWSonderfunktion    "Sonderfunktion WW [MAP(vaillant.map):%s]" <settings> (gVaillantWarmwasser) ["Status"]                  { channel="myvaillant:dhw:vaillant:warmwasser:specialFunction" }

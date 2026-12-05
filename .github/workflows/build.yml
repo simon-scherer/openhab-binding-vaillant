@@ -1,0 +1,82 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Create a release with this version tag (e.g. v0.9.0); leave empty for a normal build"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  OPENHAB_VERSION: "5.2.5"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout binding
+        uses: actions/checkout@v4
+        with:
+          path: binding
+
+      - name: Checkout openHAB add-ons ${{ env.OPENHAB_VERSION }}
+        uses: actions/checkout@v4
+        with:
+          repository: openhab/openhab-addons
+          ref: ${{ env.OPENHAB_VERSION }}
+          path: openhab-addons
+          fetch-depth: 1
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Add binding to the add-ons reactor
+        run: |
+          cp -r binding openhab-addons/bundles/org.openhab.binding.myvaillant
+          rm -rf openhab-addons/bundles/org.openhab.binding.myvaillant/.git openhab-addons/bundles/org.openhab.binding.myvaillant/.github
+          sed -i "s#<version>[0-9.]*\(-SNAPSHOT\)\?</version>#<version>${OPENHAB_VERSION}</version>#" openhab-addons/bundles/org.openhab.binding.myvaillant/pom.xml
+          sed -i 's#<module>org.openhab.binding.modbus</module>#<module>org.openhab.binding.modbus</module>\n    <module>org.openhab.binding.myvaillant</module>#' openhab-addons/bundles/pom.xml
+
+      - name: Build and test
+        working-directory: openhab-addons
+        run: mvn -B clean install -pl :org.openhab.binding.myvaillant -am -DskipChecks=false -Dspotless.check.skip=true
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: org.openhab.binding.myvaillant
+          path: openhab-addons/bundles/org.openhab.binding.myvaillant/target/org.openhab.binding.myvaillant-*.jar
+
+      - name: Name the JAR after the version
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
+        run: |
+          VERSION="${{ inputs.release || github.ref_name }}"
+          cp openhab-addons/bundles/org.openhab.binding.myvaillant/target/org.openhab.binding.myvaillant-${OPENHAB_VERSION}.jar \
+             "org.openhab.binding.myvaillant-${OPENHAB_VERSION}-${VERSION#v}.jar"
+
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release || github.ref_name }}
+          name: ${{ inputs.release || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ startsWith(inputs.release || github.ref_name, 'v0.') }}
+          files: org.openhab.binding.myvaillant-*.jar
+          generate_release_notes: true
+          body: |
+            myVAILLANT binding for openHAB ${{ env.OPENHAB_VERSION }}.
+            Tested with a Vaillant flexoTHERM exclusive, multiMATIC VRC 700 and sensoNET VR 921. Uses the unofficial myVAILLANT cloud API.
+            Installation: copy the JAR into the `addons` folder of openHAB. See README.md for configuration.

@@ -1,0 +1,643 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<thing:thing-descriptions bindingId="myvaillant"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
+
+	<!-- ========================================================================================== -->
+	<!-- Account bridge -->
+	<!-- ========================================================================================== -->
+	<bridge-type id="account">
+		<label>myVAILLANT Account</label>
+		<description>Login to the myVAILLANT cloud (same credentials as the myVAILLANT app)</description>
+		<semantic-equipment-tag>WebService</semantic-equipment-tag>
+
+		<config-description>
+			<parameter name="email" type="text" required="true">
+				<context>email</context>
+				<label>E-Mail Address</label>
+				<description>E-mail address of your myVAILLANT account</description>
+			</parameter>
+			<parameter name="password" type="text" required="true">
+				<context>password</context>
+				<label>Password</label>
+				<description>Password of your myVAILLANT account</description>
+			</parameter>
+			<parameter name="brand" type="text">
+				<label>Brand</label>
+				<description>Brand of the app the account is registered with</description>
+				<default>vaillant</default>
+				<options>
+					<option value="vaillant">Vaillant</option>
+					<option value="sdbg">Saunier Duval</option>
+					<option value="bulex">Bulex</option>
+					<option value="glow-worm">Glow-worm</option>
+					<option value="demirdokum">DemirDöküm</option>
+				</options>
+			</parameter>
+			<parameter name="country" type="text">
+				<label>Country</label>
+				<description>Country the account is registered in (not needed for Bulex, Glow-worm and DemirDöküm)</description>
+				<default>germany</default>
+				<options>
+					<option value="germany">Germany</option>
+					<option value="austria">Austria</option>
+					<option value="switzerland">Switzerland</option>
+					<option value="netherlands">Netherlands</option>
+					<option value="belgium">Belgium</option>
+					<option value="luxembourg">Luxembourg</option>
+					<option value="france">France</option>
+					<option value="italy">Italy</option>
+					<option value="spain">Spain</option>
+					<option value="portugal">Portugal</option>
+					<option value="unitedkingdom">United Kingdom</option>
+					<option value="ireland">Ireland</option>
+					<option value="denmark">Denmark</option>
+					<option value="sweden">Sweden</option>
+					<option value="norway">Norway</option>
+					<option value="finland">Finland</option>
+					<option value="poland">Poland</option>
+					<option value="czechrepublic">Czechia</option>
+					<option value="slovakia">Slovakia</option>
+					<option value="hungary">Hungary</option>
+					<option value="slovenia">Slovenia</option>
+					<option value="croatia">Croatia</option>
+					<option value="romania">Romania</option>
+					<option value="bulgaria">Bulgaria</option>
+					<option value="greece">Greece</option>
+					<option value="turkiye">Türkiye</option>
+				</options>
+				<limitToOptions>false</limitToOptions>
+			</parameter>
+			<parameter name="refreshInterval" type="integer" min="60" unit="s">
+				<label>Refresh Interval</label>
+				<description>How often the system status is read from the cloud. Vaillant limits the number of requests per account
+					(shared with other apps such as Home Assistant); too short intervals block the account temporarily.</description>
+				<default>300</default>
+			</parameter>
+			<parameter name="energyRefreshInterval" type="integer" min="0" unit="min">
+				<label>Energy Refresh Interval</label>
+				<description>How often the energy statistics (yesterday and today) are read. 1440 = once a day at 01:30 (recommended),
+					0 = disabled, minimum otherwise 60. Vaillant allows only very few of these requests per account and week (shared
+					with other apps such as Home Assistant).</description>
+				<default>1440</default>
+				<advanced>true</advanced>
+			</parameter>
+		</config-description>
+	</bridge-type>
+
+	<!-- ========================================================================================== -->
+	<!-- System -->
+	<!-- ========================================================================================== -->
+	<thing-type id="system">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="account"/>
+		</supported-bridge-type-refs>
+		<label>myVAILLANT System</label>
+		<description>Heating system behind one internet gateway (e.g. sensoNET VR 921)</description>
+		<semantic-equipment-tag>HVAC</semantic-equipment-tag>
+		<channels>
+			<channel id="online" typeId="online"/>
+			<channel id="outdoorTemperature" typeId="temperature">
+				<label>Outdoor Temperature</label>
+			</channel>
+			<channel id="outdoorTemperatureAverage24h" typeId="temperature">
+				<label>Outdoor Temperature 24h Average</label>
+			</channel>
+			<channel id="waterPressure" typeId="water-pressure"/>
+			<channel id="systemFlowTemperature" typeId="temperature">
+				<label>System Flow Temperature</label>
+			</channel>
+			<channel id="energyManagerState" typeId="energy-manager-state"/>
+			<channel id="awayMode" typeId="away-mode"/>
+			<channel id="awayModeEnd" typeId="date-time">
+				<label>Away Mode End</label>
+			</channel>
+			<channel id="troubleCodeActive" typeId="trouble-code-active"/>
+			<channel id="troubleCodes" typeId="trouble-codes"/>
+			<channel id="energyConsumedHeating" typeId="energy">
+				<label>Electricity Heating Today</label>
+				<description>Electrical energy consumed for heating today</description>
+			</channel>
+			<channel id="energyConsumedDhw" typeId="energy">
+				<label>Electricity Hot Water Today</label>
+				<description>Electrical energy consumed for hot water today</description>
+			</channel>
+			<channel id="energyEnvironmentHeating" typeId="energy">
+				<label>Environmental Energy Heating Today</label>
+				<description>Energy taken from the environment for heating today</description>
+			</channel>
+			<channel id="energyEnvironmentDhw" typeId="energy">
+				<label>Environmental Energy Hot Water Today</label>
+				<description>Energy taken from the environment for hot water today</description>
+			</channel>
+			<channel id="energyGeneratedHeating" typeId="energy">
+				<label>Heat Generated Heating Today</label>
+				<description>Heat delivered for heating today</description>
+			</channel>
+			<channel id="energyGeneratedDhw" typeId="energy">
+				<label>Heat Generated Hot Water Today</label>
+				<description>Heat delivered for hot water today</description>
+			</channel>
+			<channel id="copToday" typeId="cop"/>
+			<channel id="energyConsumedYesterday" typeId="energy">
+				<label>Electricity Yesterday</label>
+				<description>Electrical energy consumed yesterday (heating and hot water)</description>
+			</channel>
+			<channel id="energyEnvironmentYesterday" typeId="energy">
+				<label>Environmental Energy Yesterday</label>
+				<description>Energy taken from the environment yesterday (heating and hot water)</description>
+			</channel>
+			<channel id="energyGeneratedYesterday" typeId="energy">
+				<label>Heat Generated Yesterday</label>
+				<description>Heat delivered yesterday (heating and hot water)</description>
+			</channel>
+			<channel id="copYesterday" typeId="cop">
+				<label>Performance Factor Yesterday</label>
+				<description>Heat generated divided by electricity consumed yesterday</description>
+			</channel>
+		</channels>
+		<properties>
+			<property name="vendor">Vaillant</property>
+		</properties>
+		<representation-property>uniqueId</representation-property>
+		<config-description>
+			<parameter name="systemId" type="text" required="true">
+				<label>System ID</label>
+				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
+			</parameter>
+			<parameter name="awayDurationDays" type="integer" min="1" max="365" unit="d">
+				<label>Away Mode Duration</label>
+				<description>Duration of the away mode when it is switched on</description>
+				<default>365</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="awaySetpoint" type="decimal" min="5" max="30" step="0.5" unit="°C">
+				<label>Away Mode Setpoint</label>
+				<description>Room temperature during away mode, only used by multiMATIC (VRC 700) controllers</description>
+				<default>15</default>
+				<advanced>true</advanced>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+	<!-- ========================================================================================== -->
+	<!-- Zone -->
+	<!-- ========================================================================================== -->
+	<thing-type id="zone">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="account"/>
+		</supported-bridge-type-refs>
+		<label>myVAILLANT Zone</label>
+		<description>Heating zone of the system controller</description>
+		<semantic-equipment-tag>Thermostat</semantic-equipment-tag>
+		<channels>
+			<channel id="currentTemperature" typeId="temperature">
+				<label>Room Temperature</label>
+			</channel>
+			<channel id="currentHumidity" typeId="humidity"/>
+			<channel id="desiredTemperature" typeId="temperature">
+				<label>Current Target Temperature</label>
+				<description>Room temperature the zone is currently heating to</description>
+			</channel>
+			<channel id="heatingState" typeId="heating-state"/>
+			<channel id="specialFunction" typeId="zone-special-function"/>
+			<channel id="heatingMode" typeId="operation-mode">
+				<label>Heating Mode</label>
+			</channel>
+			<channel id="manualSetpoint" typeId="room-setpoint">
+				<label>Manual Mode Temperature</label>
+				<description>Room temperature in manual mode (DAY temperature on multiMATIC)</description>
+			</channel>
+			<channel id="setBackTemperature" typeId="room-setpoint">
+				<label>Set Back Temperature</label>
+				<description>Room temperature outside the time windows (and in away mode)</description>
+			</channel>
+			<channel id="quickVeto" typeId="quick-veto"/>
+			<channel id="quickVetoTemperature" typeId="room-setpoint">
+				<label>Quick Veto Temperature</label>
+				<description>Sending a temperature temporarily overrides the time program (quick veto)</description>
+			</channel>
+			<channel id="quickVetoEnd" typeId="date-time">
+				<label>Quick Veto End</label>
+			</channel>
+			<channel id="coolingMode" typeId="operation-mode">
+				<label>Cooling Mode</label>
+				<description>Operating mode for cooling (only for systems with cooling)</description>
+			</channel>
+		</channels>
+		<properties>
+			<property name="vendor">Vaillant</property>
+		</properties>
+		<representation-property>uniqueId</representation-property>
+		<config-description>
+			<parameter name="systemId" type="text" required="true">
+				<label>System ID</label>
+				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
+			</parameter>
+			<parameter name="index" type="integer" min="0" required="true">
+				<label>Zone Index</label>
+				<description>Index of the zone (0 = first zone)</description>
+				<default>0</default>
+			</parameter>
+			<parameter name="quickVetoDuration" type="decimal" min="0.5" max="12" step="0.5" unit="h">
+				<label>Quick Veto Duration</label>
+				<description>How long a quick veto lasts</description>
+				<default>3</default>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+	<!-- ========================================================================================== -->
+	<!-- Heating circuit -->
+	<!-- ========================================================================================== -->
+	<thing-type id="circuit">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="account"/>
+		</supported-bridge-type-refs>
+		<label>myVAILLANT Heating Circuit</label>
+		<description>Heating circuit with flow temperature and heating curve</description>
+		<semantic-equipment-tag>HVAC</semantic-equipment-tag>
+		<channels>
+			<channel id="circuitState" typeId="circuit-state"/>
+			<channel id="flowTemperature" typeId="temperature">
+				<label>Flow Temperature</label>
+			</channel>
+			<channel id="flowSetpoint" typeId="temperature">
+				<label>Flow Setpoint</label>
+				<description>Flow temperature currently requested by the controller</description>
+			</channel>
+			<channel id="heatingCurve" typeId="heating-curve"/>
+			<channel id="minFlowTemperature" typeId="flow-setpoint">
+				<label>Minimum Flow Temperature</label>
+			</channel>
+			<channel id="maxFlowTemperature" typeId="temperature">
+				<label>Maximum Flow Temperature</label>
+			</channel>
+			<channel id="heatDemandLimit" typeId="outdoor-limit"/>
+			<channel id="calculatedState" typeId="calculated-state"/>
+			<channel id="coolingAllowed" typeId="cooling-allowed"/>
+		</channels>
+		<properties>
+			<property name="vendor">Vaillant</property>
+		</properties>
+		<representation-property>uniqueId</representation-property>
+		<config-description>
+			<parameter name="systemId" type="text" required="true">
+				<label>System ID</label>
+				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
+			</parameter>
+			<parameter name="index" type="integer" min="0" required="true">
+				<label>Circuit Index</label>
+				<description>Index of the heating circuit (0 = first circuit)</description>
+				<default>0</default>
+			</parameter>
+			<parameter name="allowChanges" type="boolean">
+				<label>Allow Changes</label>
+				<description>Allow changing heating curve, minimum flow temperature and heating limit from openHAB. When off, these
+					values are read-only and commands are ignored.</description>
+				<default>false</default>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+	<!-- ========================================================================================== -->
+	<!-- Domestic hot water -->
+	<!-- ========================================================================================== -->
+	<thing-type id="dhw">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="account"/>
+		</supported-bridge-type-refs>
+		<label>myVAILLANT Hot Water</label>
+		<description>Domestic hot water cylinder</description>
+		<semantic-equipment-tag>WaterHeater</semantic-equipment-tag>
+		<channels>
+			<channel id="currentTemperature" typeId="temperature">
+				<label>Hot Water Temperature</label>
+			</channel>
+			<channel id="setpoint" typeId="dhw-setpoint"/>
+			<channel id="operationMode" typeId="operation-mode">
+				<label>Hot Water Mode</label>
+			</channel>
+			<channel id="boost" typeId="dhw-boost"/>
+			<channel id="specialFunction" typeId="dhw-special-function"/>
+		</channels>
+		<properties>
+			<property name="vendor">Vaillant</property>
+		</properties>
+		<representation-property>uniqueId</representation-property>
+		<config-description>
+			<parameter name="systemId" type="text" required="true">
+				<label>System ID</label>
+				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
+			</parameter>
+			<parameter name="index" type="integer" min="0" required="true">
+				<label>Hot Water Index</label>
+				<description>Index of the hot water cylinder (usually 255)</description>
+				<default>255</default>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+	<!-- ========================================================================================== -->
+	<!-- Channel types -->
+	<!-- ========================================================================================== -->
+	<channel-type id="online">
+		<item-type>Switch</item-type>
+		<label>Online</label>
+		<description>Gateway is connected to the myVAILLANT cloud</description>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="temperature">
+		<item-type unitHint="°C">Number:Temperature</item-type>
+		<label>Temperature</label>
+		<category>Temperature</category>
+		<tags>
+			<tag>Measurement</tag>
+			<tag>Temperature</tag>
+		</tags>
+		<state readOnly="true" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="humidity">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Humidity</label>
+		<category>Humidity</category>
+		<tags>
+			<tag>Measurement</tag>
+			<tag>Humidity</tag>
+		</tags>
+		<state readOnly="true" pattern="%.0f %%"/>
+	</channel-type>
+
+	<channel-type id="water-pressure">
+		<item-type unitHint="bar">Number:Pressure</item-type>
+		<label>Water Pressure</label>
+		<category>Pressure</category>
+		<tags>
+			<tag>Measurement</tag>
+			<tag>Pressure</tag>
+		</tags>
+		<state readOnly="true" pattern="%.1f bar"/>
+	</channel-type>
+
+	<channel-type id="room-setpoint">
+		<item-type unitHint="°C">Number:Temperature</item-type>
+		<label>Room Setpoint</label>
+		<category>Temperature</category>
+		<tags>
+			<tag>Setpoint</tag>
+			<tag>Temperature</tag>
+		</tags>
+		<state min="5" max="30" step="0.5" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="flow-setpoint">
+		<item-type unitHint="°C">Number:Temperature</item-type>
+		<label>Flow Setpoint</label>
+		<category>Temperature</category>
+		<tags>
+			<tag>Setpoint</tag>
+			<tag>Temperature</tag>
+		</tags>
+		<state min="15" max="80" step="1" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="outdoor-limit" advanced="true">
+		<item-type unitHint="°C">Number:Temperature</item-type>
+		<label>Heating Limit Outdoor Temperature</label>
+		<description>Heating is switched off above this outdoor temperature</description>
+		<category>Temperature</category>
+		<tags>
+			<tag>Setpoint</tag>
+			<tag>Temperature</tag>
+		</tags>
+		<state min="10" max="30" step="1" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="dhw-setpoint">
+		<item-type unitHint="°C">Number:Temperature</item-type>
+		<label>Hot Water Setpoint</label>
+		<category>Temperature</category>
+		<tags>
+			<tag>Setpoint</tag>
+			<tag>Temperature</tag>
+		</tags>
+		<state min="35" max="70" step="1" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="heating-curve" advanced="true">
+		<item-type>Number</item-type>
+		<label>Heating Curve</label>
+		<description>Slope of the heating curve</description>
+		<tags>
+			<tag>Setpoint</tag>
+		</tags>
+		<state min="0.1" max="4.0" step="0.05" pattern="%.2f"/>
+	</channel-type>
+
+	<channel-type id="operation-mode">
+		<item-type>String</item-type>
+		<label>Operation Mode</label>
+		<tags>
+			<tag>Control</tag>
+			<tag>Mode</tag>
+		</tags>
+		<state>
+			<options>
+				<option value="TIME_CONTROLLED">Time Controlled</option>
+				<option value="MANUAL">Manual</option>
+				<option value="AUTO">Auto (Time Program)</option>
+				<option value="DAY">Day</option>
+				<option value="SET_BACK">Set Back</option>
+				<option value="OFF">Off</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="heating-state">
+		<item-type>String</item-type>
+		<label>Heating State</label>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true">
+			<options>
+				<option value="IDLE">Idle</option>
+				<option value="HEATING_UP">Heating</option>
+				<option value="COOLING_DOWN">Cooling</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="zone-special-function" advanced="true">
+		<item-type>String</item-type>
+		<label>Special Function</label>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true">
+			<options>
+				<option value="NONE">None</option>
+				<option value="QUICK_VETO">Quick Veto</option>
+				<option value="HOLIDAY">Away</option>
+				<option value="SYSTEM_OFF">System Off</option>
+				<option value="VENTILATION_BOOST">Ventilation Boost</option>
+				<option value="ONE_DAY_BANK_HOLIDAY">Bank Holiday</option>
+				<option value="ONE_DAY_HOLIDAY">One-Day Holiday</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="dhw-special-function" advanced="true">
+		<item-type>String</item-type>
+		<label>Special Function</label>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true">
+			<options>
+				<option value="REGULAR">Regular</option>
+				<option value="NONE">None</option>
+				<option value="CYLINDER_BOOST">Boost</option>
+				<option value="HOLIDAY">Away</option>
+				<option value="SYSTEM_OFF">System Off</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="energy-manager-state">
+		<item-type>String</item-type>
+		<label>Heat Generator State</label>
+		<description>What the heat generator is currently doing</description>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true">
+			<options>
+				<option value="STANDBY">Standby</option>
+				<option value="HEATING">Heating</option>
+				<option value="DHW">Hot Water</option>
+				<option value="COOLING">Cooling</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="circuit-state">
+		<item-type>String</item-type>
+		<label>Circuit State</label>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true">
+			<options>
+				<option value="HEATING">Heating</option>
+				<option value="COOLING">Cooling</option>
+				<option value="STANDBY">Standby</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="calculated-state" advanced="true">
+		<item-type>String</item-type>
+		<label>Energy Manager State</label>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="cooling-allowed" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Cooling Allowed</label>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="quick-veto">
+		<item-type>Switch</item-type>
+		<label>Quick Veto</label>
+		<description>Temporary override of the time program; switching off ends it</description>
+		<tags>
+			<tag>Switch</tag>
+		</tags>
+	</channel-type>
+
+	<channel-type id="away-mode">
+		<item-type>Switch</item-type>
+		<label>Away Mode</label>
+		<description>Holiday / away mode for the whole system</description>
+		<tags>
+			<tag>Switch</tag>
+		</tags>
+	</channel-type>
+
+	<channel-type id="dhw-boost">
+		<item-type>Switch</item-type>
+		<label>Hot Water Boost</label>
+		<description>Heat the cylinder once right now</description>
+		<tags>
+			<tag>Switch</tag>
+		</tags>
+	</channel-type>
+
+	<channel-type id="date-time">
+		<item-type>DateTime</item-type>
+		<label>Date and Time</label>
+		<category>Time</category>
+		<tags>
+			<tag>Status</tag>
+			<tag>Timestamp</tag>
+		</tags>
+		<state readOnly="true" pattern="%1$td.%1$tm.%1$tY %1$tH:%1$tM"/>
+	</channel-type>
+
+	<channel-type id="trouble-code-active">
+		<item-type>Switch</item-type>
+		<label>Fault Active</label>
+		<description>At least one device reports a diagnostic trouble code</description>
+		<category>Alarm</category>
+		<tags>
+			<tag>Alarm</tag>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="trouble-codes">
+		<item-type>String</item-type>
+		<label>Trouble Codes</label>
+		<description>Active diagnostic trouble codes</description>
+		<tags>
+			<tag>Status</tag>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="energy">
+		<item-type unitHint="kWh">Number:Energy</item-type>
+		<label>Energy Today</label>
+		<category>Energy</category>
+		<tags>
+			<tag>Measurement</tag>
+			<tag>Energy</tag>
+		</tags>
+		<state readOnly="true" pattern="%.2f kWh"/>
+	</channel-type>
+
+	<channel-type id="cop">
+		<item-type>Number</item-type>
+		<label>Performance Factor Today</label>
+		<description>Heat generated divided by electricity consumed today (heating and hot water)</description>
+		<tags>
+			<tag>Calculation</tag>
+		</tags>
+		<state readOnly="true" pattern="%.2f"/>
+	</channel-type>
+
+</thing:thing-descriptions>

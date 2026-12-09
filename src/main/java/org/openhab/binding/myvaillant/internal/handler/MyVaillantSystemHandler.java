@@ -21,6 +21,7 @@ import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.binding.myvaillant.internal.api.ControlIdentifier;
 import org.openhab.binding.myvaillant.internal.api.JsonUtil;
 import org.openhab.binding.myvaillant.internal.api.SystemData;
 import org.openhab.core.library.types.DecimalType;
@@ -31,6 +32,8 @@ import org.openhab.core.thing.Thing;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.State;
 import org.openhab.core.types.UnDefType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.google.gson.JsonObject;
 
@@ -43,6 +46,7 @@ import com.google.gson.JsonObject;
 @NonNullByDefault
 public class MyVaillantSystemHandler extends MyVaillantBaseChildHandler {
 
+    private final Logger logger = LoggerFactory.getLogger(MyVaillantSystemHandler.class);
     private boolean propertiesSet = false;
 
     public MyVaillantSystemHandler(Thing thing) {
@@ -162,6 +166,12 @@ public class MyVaillantSystemHandler extends MyVaillantBaseChildHandler {
     protected void handleWriteCommand(MyVaillantAccountHandler account, SystemData system, JsonObject json,
             String channelId, Command command) {
         if (CHANNEL_AWAY_MODE.equals(channelId) && command instanceof OnOffType onOff) {
+            if (system.controlIdentifier == ControlIdentifier.UNSUPPORTED) {
+                logger.info("Away mode is not available for system {} without a supported controller",
+                        system.systemId);
+                updateChannels(system, json);
+                return;
+            }
             String systemId = system.systemId;
             if (onOff == OnOffType.ON) {
                 Instant start = Instant.now();

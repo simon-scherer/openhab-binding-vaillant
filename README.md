@@ -18,7 +18,8 @@ German documentation: [README_de.md](README_de.md).
 
 - An internet gateway that works with the myVAILLANT app: sensoNET VR 921 or myVAILLANT connect VR 940f
 - A system controller supported by the app: sensoCOMFORT VRC 720, sensoHOME (API flavour "TLI") or
-  multiMATIC VRC 700 (API flavour "VRC700"). Systems with other controllers (e.g. "scf"/iQconnect) are skipped.
+  multiMATIC VRC 700 (API flavour "VRC700"). Systems without a supported controller (e.g. boiler only) appear as
+  read-only `system` with online state, energy values and fault codes; "scf"/iQconnect systems are skipped.
 - A myVAILLANT account (e-mail address and password of the app)
 - openHAB 5.2
 

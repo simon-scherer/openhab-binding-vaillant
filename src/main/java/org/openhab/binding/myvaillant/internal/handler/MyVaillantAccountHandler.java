@@ -277,7 +277,7 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
                 continue;
             }
             ControlIdentifier controlIdentifier = api.getControlIdentifier(systemId);
-            if (controlIdentifier == ControlIdentifier.UNSUPPORTED || controlIdentifier == ControlIdentifier.SCF) {
+            if (controlIdentifier == ControlIdentifier.SCF) {
                 // like myPyllant 0.9.19: scf/iQconnect systems have no aggregate system endpoint
                 if (skippedSystems.add(systemId)) {
                     logger.info("myVAILLANT system {} uses a controller that is not supported ({}), skipping",
@@ -285,10 +285,21 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
                 }
                 continue;
             }
+            boolean readOnly = controlIdentifier == ControlIdentifier.UNSUPPORTED;
 
-            JsonElement system = api.getSystem(systemId, controlIdentifier);
-            if (!system.isJsonObject()) {
-                throw new MyVaillantApiException("Unexpected system response for " + systemId);
+            JsonElement system;
+            if (readOnly) {
+                // like myPyllant 0.9.21: systems without a supported controller (e.g. boiler only) still provide
+                // device and energy data from the controller-independent EMF endpoint
+                if (!hasReadOnlyDevices(api, systemId)) {
+                    continue;
+                }
+                system = new JsonObject();
+            } else {
+                system = api.getSystem(systemId, controlIdentifier);
+                if (!system.isJsonObject()) {
+                    throw new MyVaillantApiException("Unexpected system response for " + systemId);
+                }
             }
 
             Boolean connectionStatus = connectionStatuses.get(systemId);
@@ -368,6 +379,42 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
         if (energyDue && !nextEnergyFetch.isAfter(now)) {
             nextEnergyFetch = nextEnergyFetch(now);
         }
+    }
+
+    /**
+     * Checks whether a system without a supported controller has devices. The device information is fetched (and
+     * cached) here, the result is logged only once per system.
+     */
+    private boolean hasReadOnlyDevices(MyVaillantApi api, String systemId) throws MyVaillantApiException {
+        JsonObject currentSystem = currentSystems.get(systemId);
+        if (currentSystem == null) {
+            try {
+                JsonElement response = api.getCurrentSystem(systemId);
+                if (response.isJsonObject()) {
+                    currentSystem = response.getAsJsonObject();
+                    currentSystems.put(systemId, currentSystem);
+                }
+            } catch (MyVaillantApiException e) {
+                rethrowIfQuota(e);
+                int status = e.getStatusCode();
+                if (status != 400 && status != 403 && status != 404) {
+                    throw e;
+                }
+                logger.debug("No device data for system {} without controller: {}", systemId, e.getMessage());
+            }
+        }
+        boolean hasDevices = currentSystem != null && !new SystemData(systemId, new JsonObject(),
+                ControlIdentifier.UNSUPPORTED, new JsonObject(), currentSystem, null, List.of(), Map.of()).getDevices()
+                .isEmpty();
+        if (skippedSystems.add(systemId)) {
+            if (hasDevices) {
+                logger.info("myVAILLANT system {} has no supported controller, only device and energy data is "
+                        + "available", systemId);
+            } else {
+                logger.info("myVAILLANT system {} has no supported controller and no device data, skipping", systemId);
+            }
+        }
+        return hasDevices;
     }
 
     /** Next energy fetch: daily at 01:30 local time, or after the configured interval (at least 60 minutes). */

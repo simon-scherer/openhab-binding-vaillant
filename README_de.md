@@ -18,7 +18,9 @@ English documentation: [README.md](README.md).
 
 - Internetmodul, das mit der myVAILLANT-App funktioniert: sensoNET VR 921 oder myVAILLANT connect VR 940f
 - Regler, der von der App unterstützt wird: sensoCOMFORT VRC 720, sensoHOME (API-Variante „TLI“) oder
-  multiMATIC VRC 700 (API-Variante „VRC700“). Anlagen mit anderen Reglern (z. B. „scf“/iQconnect) werden übersprungen.
+  multiMATIC VRC 700 (API-Variante „VRC700“). Anlagen ohne unterstützten Regler (z. B. nur Heizgerät) erscheinen
+  als reines Lese-`system` mit Online-Status, Energiewerten und Fehlercodes; „scf“/iQconnect-Anlagen werden
+  übersprungen.
 - myVAILLANT-Konto (E-Mail-Adresse und Passwort der App)
 - openHAB 5.2
 

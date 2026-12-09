@@ -104,5 +104,7 @@ public class JsonUtilTest {
         assertEquals(ControlIdentifier.SCF, ControlIdentifier.fromString("SCF"));
         assertEquals(ControlIdentifier.TLI, ControlIdentifier.fromString("tli"));
         assertEquals(ControlIdentifier.TLI, ControlIdentifier.fromString(null));
+        assertEquals(ControlIdentifier.UNSUPPORTED, ControlIdentifier.fromString("none"),
+                "unknown identifiers are unsupported");
     }
 }

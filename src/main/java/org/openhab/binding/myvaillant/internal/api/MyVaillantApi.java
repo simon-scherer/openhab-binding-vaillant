@@ -301,6 +301,9 @@ public class MyVaillantApi {
                 API_BASE_TLI + "/systems/" + systemId + "/meta-info/control-identifier", null);
         String value = response.isJsonObject() ? JsonUtil.str(response.getAsJsonObject(), "controlIdentifier") : null;
         ControlIdentifier controlIdentifier = ControlIdentifier.fromString(value);
+        if (controlIdentifier == ControlIdentifier.UNSUPPORTED) {
+            logger.debug("Unknown control identifier '{}' of system {}, treating it as unsupported", value, systemId);
+        }
         controlIdentifiers.put(systemId, controlIdentifier);
         return controlIdentifier;
     }

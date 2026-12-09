@@ -17,7 +17,8 @@ import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * The control identifier decides which API flavour a system uses: "tli" (sensoCOMFORT/sensoHOME, VRC720 etc.),
- * "vrc700" (multiMATIC) or "scf". SCF and unsupported controllers are skipped.
+ * "vrc700" (multiMATIC) or "scf". SCF systems are skipped. Unknown identifiers (e.g. "none" for boiler-only systems
+ * without a Vaillant controller) are unsupported; such systems only provide device and energy data (read-only).
  *
  * @author Simon Scherer - Initial contribution
  */
@@ -33,10 +34,10 @@ public enum ControlIdentifier {
             return TLI;
         }
         return switch (value.toLowerCase()) {
+            case "tli" -> TLI;
             case "vrc700" -> VRC700;
             case "scf" -> SCF;
-            case "unsupported" -> UNSUPPORTED;
-            default -> TLI;
+            default -> UNSUPPORTED; // like myPyllant 0.9.21
         };
     }
 }

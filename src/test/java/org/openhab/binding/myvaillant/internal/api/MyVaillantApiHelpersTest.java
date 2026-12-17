@@ -60,6 +60,28 @@ public class MyVaillantApiHelpersTest {
     }
 
     @Test
+    public void classifiesLoginErrors() {
+        String form = "<form id=\"kc-form-login\" action=\"x\">";
+        assertEquals(MyVaillantApi.LoginErrorReason.INVALID_CREDENTIALS, MyVaillantApi.classifyLoginError(form
+                + "<span id=\"input-error\" class=\"pf\" aria-live=\"polite\">\n Ungültiger Benutzername oder Passwort.</span>")
+                .reason());
+        MyVaillantApi.LoginError altcha = MyVaillantApi.classifyLoginError(form
+                + "<div class=\"alert-error pf-m-danger\"><span class=\"icon\"></span><span class=\"kc-feedback-text\">"
+                + "ALTCHA verification failed</span></div>");
+        assertEquals(MyVaillantApi.LoginErrorReason.ALTCHA_FAILED, altcha.reason());
+        assertEquals("ALTCHA verification failed", altcha.detail());
+        assertEquals(MyVaillantApi.LoginErrorReason.REJECTED, MyVaillantApi.classifyLoginError(form
+                + "<div class=\"alert-warning\"><span class=\"kc-feedback-text\">Account is disabled</span></div>")
+                .reason());
+        MyVaillantApi.LoginError terms = MyVaillantApi
+                .classifyLoginError("<h1 id=\"kc-page-title\">\n  Terms and Conditions\n</h1><form id=\"kc-terms\">");
+        assertEquals(MyVaillantApi.LoginErrorReason.ACTION_REQUIRED, terms.reason());
+        assertEquals("Terms and Conditions", terms.detail());
+        assertEquals(MyVaillantApi.LoginErrorReason.UNKNOWN, MyVaillantApi.classifyLoginError(form).reason());
+        assertEquals(MyVaillantApi.LoginErrorReason.UNKNOWN, MyVaillantApi.classifyLoginError(null).reason());
+    }
+
+    @Test
     public void cookieJarHandlesVersion1CookiesAndExpiry() {
         MyVaillantApi api = new MyVaillantApi("user", "secret", "vaillant", "germany");
         api.storeCookies(List.of("AUTH_SESSION_ID=\"abc.def\"; Version=1; Path=/auth/realms/x; Secure; HttpOnly",

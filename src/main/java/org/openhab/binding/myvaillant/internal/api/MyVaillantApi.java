@@ -177,16 +177,31 @@ public class MyVaillantApi {
             code = extractCode(loginResponse);
             if (code == null) {
                 String location = loginResponse.headers().firstValue("Location").orElse(null);
-                String error = extractLoginError(loginResponse.body());
-                logger.debug("Login failed: HTTP {}, location {}, ALTCHA sent: {}, cookies: {}, message: {}",
-                        loginResponse.statusCode(), location != null ? location.replaceAll("code=[^&]*", "code=***") : "-",
-                        form.containsKey("altcha"), cookieNames(), error);
+                LoginError error = classifyLoginError(loginResponse.body());
+                logger.debug("Login failed: HTTP {}, location {}, ALTCHA sent: {}, cookies: {}, reason: {}, message: {}",
+                        loginResponse.statusCode(),
+                        location != null ? location.replaceAll("code=[^&]*", "code=***") : "-",
+                        form.containsKey("altcha"), cookieNames(), error.reason(), error.detail());
                 logger.trace("Login response body: {}", loginResponse.body());
-                if (error != null && isInvalidCredentials(error)) {
-                    throw new MyVaillantAuthenticationException("Login rejected by Vaillant: " + error);
+                String detail = error.detail();
+                switch (error.reason()) {
+                    case INVALID_CREDENTIALS:
+                    case REJECTED:
+                        // wrong credentials or e.g. a disabled account: retrying won't help
+                        throw new MyVaillantAuthenticationException(
+                                "Login rejected by Vaillant" + (detail != null ? ": " + detail : ""));
+                    case ACTION_REQUIRED:
+                        throw new MyVaillantAuthenticationException(
+                                "Vaillant requires an action before the next login (e.g. new terms of use or a "
+                                        + "password change)" + (detail != null ? ": " + detail : "")
+                                        + ". Please log in once in the myVAILLANT app.");
+                    case ALTCHA_FAILED:
+                        throw new MyVaillantLoginException(
+                                "Vaillant rejected the ALTCHA check" + (detail != null ? ": " + detail : ""));
+                    default:
+                        throw new MyVaillantLoginException("Login failed (HTTP " + loginResponse.statusCode() + ")"
+                                + (detail != null ? ": " + detail : ", no error message from Vaillant"));
                 }
-                throw new MyVaillantLoginException("Login failed (HTTP " + loginResponse.statusCode() + ")"
-                        + (error != null ? ": " + error : ", no error message from Vaillant"));
             }
         }
 
@@ -682,6 +697,65 @@ public class MyVaillantApi {
     // ---------------------------------------------------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------------------------------------------------
+
+    /** Why Keycloak showed a page instead of redirecting after the login form (like myPyllant 0.9.23). */
+    enum LoginErrorReason {
+        /** Wrong e-mail address or password */
+        INVALID_CREDENTIALS,
+        /** The ALTCHA proof-of-work was rejected */
+        ALTCHA_FAILED,
+        /** Another page than the login form, e.g. new terms of use or a required password update */
+        ACTION_REQUIRED,
+        /** The login form with another error, e.g. a disabled account */
+        REJECTED,
+        UNKNOWN
+    }
+
+    record LoginError(LoginErrorReason reason, @Nullable String detail) {
+    }
+
+    private static final Pattern LOGIN_INPUT_ERROR = Pattern
+            .compile("<span[^>]*\\bid=\"input-error\"[^>]*>(.*?)</span>", Pattern.DOTALL);
+    private static final Pattern LOGIN_ALERT = Pattern.compile(
+            "class=\"alert-(?:error|warning)\\b[^\"]*\".*?<span[^>]*>\\s*([^<\\s][^<]*?)\\s*</span>", Pattern.DOTALL);
+    private static final Pattern LOGIN_PAGE_TITLE = Pattern.compile("<h1[^>]*\\bid=\"kc-page-title\"[^>]*>(.*?)</h1>",
+            Pattern.DOTALL);
+
+    /** Finds out why the login was rejected, see {@link LoginErrorReason}. */
+    static LoginError classifyLoginError(@Nullable String html) {
+        if (html == null || html.isBlank()) {
+            return new LoginError(LoginErrorReason.UNKNOWN, null);
+        }
+        String alert = htmlText(LOGIN_ALERT, html);
+        String inputError = htmlText(LOGIN_INPUT_ERROR, html);
+        if (alert != null && alert.toLowerCase(Locale.ROOT).contains("altcha")) {
+            return new LoginError(LoginErrorReason.ALTCHA_FAILED, alert);
+        }
+        if (inputError != null) {
+            return new LoginError(LoginErrorReason.INVALID_CREDENTIALS, inputError);
+        }
+        if (alert != null) {
+            return new LoginError(LoginErrorReason.REJECTED, alert);
+        }
+        if (!html.contains("id=\"kc-form-login\"")) {
+            return new LoginError(LoginErrorReason.ACTION_REQUIRED, htmlText(LOGIN_PAGE_TITLE, html));
+        }
+        // fallback: older page layouts
+        String message = extractLoginError(html);
+        if (message != null && isInvalidCredentials(message)) {
+            return new LoginError(LoginErrorReason.INVALID_CREDENTIALS, message);
+        }
+        return new LoginError(LoginErrorReason.UNKNOWN, message);
+    }
+
+    private static @Nullable String htmlText(Pattern pattern, String html) {
+        Matcher matcher = pattern.matcher(html);
+        if (!matcher.find()) {
+            return null;
+        }
+        String text = htmlUnescape(matcher.group(1).replaceAll("<[^>]+>", " ")).replaceAll("\\s+", " ").trim();
+        return text.isEmpty() ? null : abbreviate(text);
+    }
 
     /** Extracts the error message from the Keycloak login page, if any. */
     static @Nullable String extractLoginError(@Nullable String html) {

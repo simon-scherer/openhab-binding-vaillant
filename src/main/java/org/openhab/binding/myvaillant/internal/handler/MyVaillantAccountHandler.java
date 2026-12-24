@@ -119,13 +119,13 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
     @Override
     public void initialize() {
         config = getConfigAs(AccountConfiguration.class);
-        if (config.email.isBlank() || config.password.isBlank()) {
+        if (config.username.isBlank() || config.password.isBlank()) {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
                     "@text/offline.conf-error.credentials");
             return;
         }
         String brand = config.brand.isBlank() ? "vaillant" : config.brand.trim().toLowerCase();
-        api = new MyVaillantApi(config.email.trim(), config.password, brand, config.country.trim().toLowerCase());
+        api = new MyVaillantApi(config.username.trim(), config.password, brand, config.country.trim().toLowerCase());
         homes = new ArrayList<>();
         homesFetched = Instant.EPOCH;
         slowFetched = Instant.EPOCH;
@@ -169,6 +169,10 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
 
     public void setDiscoveryService(@Nullable MyVaillantDiscoveryService discoveryService) {
         this.discoveryService = discoveryService;
+    }
+
+    public AccountConfiguration getAccountConfiguration() {
+        return config;
     }
 
     public Collection<SystemData> getSystems() {
@@ -583,10 +587,10 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
         return result;
     }
 
-    /** Passes the new data to all child things and the discovery service. */
+    /** Passes the new data to the system bridges (which pass it on to their things) and the discovery service. */
     private void distribute() {
         for (Thing thing : getThing().getThings()) {
-            if (thing.getHandler() instanceof MyVaillantBaseChildHandler handler) {
+            if (thing.getHandler() instanceof MyVaillantSystemHandler handler) {
                 handler.updateFromSystem(systems.get(handler.getSystemId()));
             }
         }

@@ -1,17 +1,20 @@
-// myVAILLANT Binding - Beispiel: Vaillant flexoTHERM über sensoNET VR 921
-// <SYSTEM_ID> ersetzen (steht nach dem ersten Abruf im Posteingang bzw. in den Eigenschaften des Konto-Things),
-// Zugangsdaten wie in der myVAILLANT-App.
+// myVAILLANT Binding ab 0.2.0 - Vaillant flexoTHERM über sensoNET VR 921
+// Das System ist jetzt eine Bridge; Zone, Heizkreis und Warmwasser hängen darunter und brauchen keine systemId mehr.
+// <SYSTEM_ID> ersetzen (steht nach dem ersten Abruf im Posteingang), Zugangsdaten wie in der myVAILLANT-App.
 
 Bridge myvaillant:account:vaillant "myVAILLANT Konto" [
-    email="ich@example.com",
+    username="ich@example.com",
     password="geheim",
     brand="vaillant",
     country="germany",
     refreshInterval=300,
-    energyRefreshInterval=1440
+    energyRefreshInterval=1440,
+    quickVetoDurationInHours=3,
+    holidayDurationInDays=365
 ] {
-    Thing system  anlage      "Vaillant Anlage"      [ systemId="<SYSTEM_ID>", awayDurationDays=365 ]
-    Thing zone    zone1       "Vaillant Zone 1"      [ systemId="<SYSTEM_ID>", index=0, quickVetoDuration=3 ]
-    Thing circuit heizkreis1  "Vaillant Heizkreis 1" [ systemId="<SYSTEM_ID>", index=0, allowChanges=false ]
-    Thing dhw     warmwasser  "Vaillant Warmwasser"  [ systemId="<SYSTEM_ID>", index=255 ]
+    Bridge system anlage "Vaillant Anlage" [ systemId="<SYSTEM_ID>" ] {
+        Thing zone    zone1       "Vaillant Zone 1"      [ index=0 ]
+        Thing circuit heizkreis1  "Vaillant Heizkreis 1" [ index=0, allowChanges=false ]
+        Thing dhw     warmwasser  "Vaillant Warmwasser"  [ index=255 ]
+    }
 }

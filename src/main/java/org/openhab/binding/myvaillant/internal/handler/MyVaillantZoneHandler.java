@@ -13,6 +13,7 @@
 package org.openhab.binding.myvaillant.internal.handler;
 
 import static org.openhab.binding.myvaillant.internal.MyVaillantBindingConstants.*;
+import static org.openhab.binding.myvaillant.internal.handler.StateUtil.*;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -97,7 +98,8 @@ public class MyVaillantZoneHandler extends MyVaillantBaseChildHandler {
             String channelId, Command command) {
         String systemId = system.systemId;
         int index = config.index;
-        double duration = config.quickVetoDuration > 0 ? config.quickVetoDuration : DEFAULT_QUICK_VETO_HOURS;
+        double configured = account.getAccountConfiguration().quickVetoDurationInHours;
+        double duration = configured > 0 ? configured : DEFAULT_QUICK_VETO_HOURS;
         boolean quickVetoActive = "QUICK_VETO".equals(JsonUtil.str(zone, "currentSpecialFunction"));
 
         switch (channelId) {

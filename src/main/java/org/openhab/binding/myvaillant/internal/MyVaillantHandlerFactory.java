@@ -63,7 +63,7 @@ public class MyVaillantHandlerFactory extends BaseThingHandlerFactory {
         if (THING_TYPE_ACCOUNT.equals(thingTypeUID)) {
             return new MyVaillantAccountHandler((Bridge) thing, timeZoneProvider);
         } else if (THING_TYPE_SYSTEM.equals(thingTypeUID)) {
-            return new MyVaillantSystemHandler(thing);
+            return new MyVaillantSystemHandler((Bridge) thing);
         } else if (THING_TYPE_ZONE.equals(thingTypeUID)) {
             return new MyVaillantZoneHandler(thing, modeOptions);
         } else if (THING_TYPE_CIRCUIT.equals(thingTypeUID)) {

@@ -33,7 +33,11 @@ public class MyVaillantBindingConstants {
     public static final ThingTypeUID THING_TYPE_ZONE = new ThingTypeUID(BINDING_ID, "zone");
     public static final ThingTypeUID THING_TYPE_CIRCUIT = new ThingTypeUID(BINDING_ID, "circuit");
     public static final ThingTypeUID THING_TYPE_DHW = new ThingTypeUID(BINDING_ID, "dhw");
-    public static final Set<ThingTypeUID> CHILD_THING_TYPES = Set.of(THING_TYPE_SYSTEM, THING_TYPE_ZONE,
+    /** Things below a system bridge */
+    public static final Set<ThingTypeUID> SYSTEM_CHILD_THING_TYPES = Set.of(THING_TYPE_ZONE, THING_TYPE_CIRCUIT,
+            THING_TYPE_DHW);
+    /** Everything the discovery of an account can find */
+    public static final Set<ThingTypeUID> DISCOVERABLE_THING_TYPES = Set.of(THING_TYPE_SYSTEM, THING_TYPE_ZONE,
             THING_TYPE_CIRCUIT, THING_TYPE_DHW);
     public static final Set<ThingTypeUID> SUPPORTED_THING_TYPES = Set.of(THING_TYPE_ACCOUNT, THING_TYPE_SYSTEM,
             THING_TYPE_ZONE, THING_TYPE_CIRCUIT, THING_TYPE_DHW);
@@ -50,59 +54,58 @@ public class MyVaillantBindingConstants {
 
     // System channels
     public static final String CHANNEL_ONLINE = "online";
-    public static final String CHANNEL_OUTDOOR_TEMPERATURE = "outdoorTemperature";
-    public static final String CHANNEL_OUTDOOR_TEMPERATURE_AVG = "outdoorTemperatureAverage24h";
-    public static final String CHANNEL_WATER_PRESSURE = "waterPressure";
-    public static final String CHANNEL_SYSTEM_FLOW_TEMPERATURE = "systemFlowTemperature";
-    public static final String CHANNEL_ENERGY_MANAGER_STATE = "energyManagerState";
-    public static final String CHANNEL_AWAY_MODE = "awayMode";
-    public static final String CHANNEL_AWAY_MODE_END = "awayModeEnd";
-    public static final String CHANNEL_TROUBLE_CODE_ACTIVE = "troubleCodeActive";
-    public static final String CHANNEL_TROUBLE_CODES = "troubleCodes";
-    public static final String CHANNEL_ENERGY_CONSUMED_HEATING = "energyConsumedHeating";
-    public static final String CHANNEL_ENERGY_CONSUMED_DHW = "energyConsumedDhw";
-    public static final String CHANNEL_ENERGY_ENVIRONMENT_HEATING = "energyEnvironmentHeating";
-    public static final String CHANNEL_ENERGY_ENVIRONMENT_DHW = "energyEnvironmentDhw";
-    public static final String CHANNEL_ENERGY_GENERATED_HEATING = "energyGeneratedHeating";
-    public static final String CHANNEL_ENERGY_GENERATED_DHW = "energyGeneratedDhw";
-    public static final String CHANNEL_COP_TODAY = "copToday";
-    public static final String CHANNEL_ENERGY_CONSUMED_YESTERDAY = "energyConsumedYesterday";
-    public static final String CHANNEL_ENERGY_ENVIRONMENT_YESTERDAY = "energyEnvironmentYesterday";
-    public static final String CHANNEL_ENERGY_GENERATED_YESTERDAY = "energyGeneratedYesterday";
-    public static final String CHANNEL_COP_YESTERDAY = "copYesterday";
+    public static final String CHANNEL_OUTDOOR_TEMPERATURE = "outdoor-temperature";
+    public static final String CHANNEL_OUTDOOR_TEMPERATURE_AVG = "outdoor-temperature-average-24h";
+    public static final String CHANNEL_WATER_PRESSURE = "water-pressure";
+    public static final String CHANNEL_SYSTEM_FLOW_TEMPERATURE = "system-flow-temperature";
+    public static final String CHANNEL_ENERGY_MANAGER_STATE = "energy-manager-state";
+    public static final String CHANNEL_HOLIDAY = "holiday";
+    public static final String CHANNEL_HOLIDAY_END = "holiday-end";
+    public static final String CHANNEL_HAS_TROUBLE_CODES = "has-trouble-codes";
+    public static final String CHANNEL_TROUBLE_CODES = "trouble-codes";
+    public static final String CHANNEL_ENERGY_CONSUMED_HEATING = "energy-consumed-heating";
+    public static final String CHANNEL_ENERGY_CONSUMED_DHW = "energy-consumed-dhw";
+    public static final String CHANNEL_ENERGY_ENVIRONMENT_HEATING = "energy-environment-heating";
+    public static final String CHANNEL_ENERGY_ENVIRONMENT_DHW = "energy-environment-dhw";
+    public static final String CHANNEL_ENERGY_GENERATED_HEATING = "energy-generated-heating";
+    public static final String CHANNEL_ENERGY_GENERATED_DHW = "energy-generated-dhw";
+    public static final String CHANNEL_COP_TODAY = "cop-today";
+    public static final String CHANNEL_ENERGY_CONSUMED_YESTERDAY = "energy-consumed-yesterday";
+    public static final String CHANNEL_ENERGY_ENVIRONMENT_YESTERDAY = "energy-environment-yesterday";
+    public static final String CHANNEL_ENERGY_GENERATED_YESTERDAY = "energy-generated-yesterday";
+    public static final String CHANNEL_COP_YESTERDAY = "cop-yesterday";
 
     // Zone channels
-    public static final String CHANNEL_CURRENT_TEMPERATURE = "currentTemperature";
-    public static final String CHANNEL_CURRENT_HUMIDITY = "currentHumidity";
-    public static final String CHANNEL_DESIRED_TEMPERATURE = "desiredTemperature";
-    public static final String CHANNEL_HEATING_STATE = "heatingState";
-    public static final String CHANNEL_SPECIAL_FUNCTION = "specialFunction";
-    public static final String CHANNEL_HEATING_MODE = "heatingMode";
-    public static final String CHANNEL_MANUAL_SETPOINT = "manualSetpoint";
-    public static final String CHANNEL_SET_BACK_TEMPERATURE = "setBackTemperature";
-    public static final String CHANNEL_QUICK_VETO = "quickVeto";
-    public static final String CHANNEL_QUICK_VETO_TEMPERATURE = "quickVetoTemperature";
-    public static final String CHANNEL_QUICK_VETO_END = "quickVetoEnd";
-    public static final String CHANNEL_COOLING_MODE = "coolingMode";
+    public static final String CHANNEL_CURRENT_TEMPERATURE = "current-room-temperature";
+    public static final String CHANNEL_CURRENT_HUMIDITY = "current-room-humidity";
+    public static final String CHANNEL_DESIRED_TEMPERATURE = "desired-room-temperature-setpoint";
+    public static final String CHANNEL_HEATING_STATE = "heating-state";
+    public static final String CHANNEL_SPECIAL_FUNCTION = "current-special-function";
+    public static final String CHANNEL_HEATING_MODE = "operation-mode-heating";
+    public static final String CHANNEL_MANUAL_SETPOINT = "manual-mode-setpoint-heating";
+    public static final String CHANNEL_SET_BACK_TEMPERATURE = "set-back-temperature";
+    public static final String CHANNEL_QUICK_VETO = "quick-veto";
+    public static final String CHANNEL_QUICK_VETO_TEMPERATURE = "quick-veto-temperature";
+    public static final String CHANNEL_QUICK_VETO_END = "quick-veto-end";
+    public static final String CHANNEL_COOLING_MODE = "operation-mode-cooling";
 
     // Circuit channels
-    public static final String CHANNEL_CIRCUIT_STATE = "circuitState";
-    public static final String CHANNEL_FLOW_TEMPERATURE = "flowTemperature";
-    public static final String CHANNEL_FLOW_SETPOINT = "flowSetpoint";
-    public static final String CHANNEL_HEATING_CURVE = "heatingCurve";
-    public static final String CHANNEL_MIN_FLOW_TEMPERATURE = "minFlowTemperature";
-    public static final String CHANNEL_MAX_FLOW_TEMPERATURE = "maxFlowTemperature";
-    public static final String CHANNEL_HEAT_DEMAND_LIMIT = "heatDemandLimit";
-    public static final String CHANNEL_ENERGY_MANAGER_CIRCUIT_STATE = "calculatedState";
-    public static final String CHANNEL_COOLING_ALLOWED = "coolingAllowed";
+    public static final String CHANNEL_CIRCUIT_STATE = "circuit-state";
+    public static final String CHANNEL_FLOW_TEMPERATURE = "current-flow-temperature";
+    public static final String CHANNEL_FLOW_SETPOINT = "flow-temperature-setpoint";
+    public static final String CHANNEL_HEATING_CURVE = "heating-curve";
+    public static final String CHANNEL_MIN_FLOW_TEMPERATURE = "min-flow-temperature-setpoint";
+    public static final String CHANNEL_MAX_FLOW_TEMPERATURE = "max-flow-temperature-setpoint";
+    public static final String CHANNEL_HEAT_DEMAND_LIMIT = "heat-demand-limited-by-outside-temperature";
+    public static final String CHANNEL_ENERGY_MANAGER_CIRCUIT_STATE = "calculated-energy-manager-state";
+    public static final String CHANNEL_COOLING_ALLOWED = "cooling-allowed";
 
     // Hot water channels
-    public static final String CHANNEL_DHW_TEMPERATURE = "currentTemperature";
-    public static final String CHANNEL_DHW_SETPOINT = "setpoint";
-    public static final String CHANNEL_DHW_MODE = "operationMode";
+    public static final String CHANNEL_DHW_TEMPERATURE = "current-temperature";
+    public static final String CHANNEL_DHW_SETPOINT = "tapping-setpoint";
+    public static final String CHANNEL_DHW_MODE = "operation-mode";
     public static final String CHANNEL_DHW_BOOST = "boost";
-    public static final String CHANNEL_DHW_SPECIAL_FUNCTION = "specialFunction";
-
+    public static final String CHANNEL_DHW_SPECIAL_FUNCTION = "current-special-function";
 
     private MyVaillantBindingConstants() {
     }

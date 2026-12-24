@@ -12,21 +12,10 @@
  */
 package org.openhab.binding.myvaillant.internal.handler;
 
-import java.time.Instant;
-
-import javax.measure.Quantity;
-import javax.measure.Unit;
-
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myvaillant.internal.api.SystemData;
 import org.openhab.binding.myvaillant.internal.config.ChildConfiguration;
-import org.openhab.core.library.types.DateTimeType;
-import org.openhab.core.library.types.DecimalType;
-import org.openhab.core.library.types.OnOffType;
-import org.openhab.core.library.types.QuantityType;
-import org.openhab.core.library.types.StringType;
-import org.openhab.core.library.unit.SIUnits;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
@@ -36,16 +25,15 @@ import org.openhab.core.thing.ThingStatusInfo;
 import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
-import org.openhab.core.types.State;
-import org.openhab.core.types.UnDefType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.JsonObject;
 
 /**
- * Base class of the system, zone, circuit and hot water handlers. They do not poll themselves: the account handler
- * pushes a new {@link SystemData} after every poll, and commands are sent through the account handler.
+ * Base class of the zone, circuit and hot water handlers. They do not poll themselves: after every poll the account
+ * handler passes a new {@link SystemData} to the system bridge, which passes it on to its things. Commands are sent
+ * through the account handler.
  *
  * @author Simon Scherer - Initial contribution
  */
@@ -63,11 +51,6 @@ public abstract class MyVaillantBaseChildHandler extends BaseThingHandler {
     @Override
     public void initialize() {
         config = getConfigAs(ChildConfiguration.class);
-        if (config.systemId.isBlank()) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
-                    "@text/offline.conf-error.system-id");
-            return;
-        }
         refreshFromBridge();
     }
 
@@ -81,9 +64,9 @@ public abstract class MyVaillantBaseChildHandler extends BaseThingHandler {
     }
 
     private void refreshFromBridge() {
-        MyVaillantAccountHandler account = getAccount();
+        MyVaillantSystemHandler systemHandler = getSystemHandler();
         Bridge bridge = getBridge();
-        if (account == null || bridge == null) {
+        if (systemHandler == null || bridge == null) {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_UNINITIALIZED);
             return;
         }
@@ -91,21 +74,13 @@ public abstract class MyVaillantBaseChildHandler extends BaseThingHandler {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
             return;
         }
-        SystemData system = account.getSystem(config.systemId);
-        if (system == null) {
-            // no data yet: ask the account for a poll soon
-            updateStatus(ThingStatus.UNKNOWN);
-            account.scheduleRefresh(1);
-        } else {
+        SystemData system = systemHandler.getSystemData();
+        if (system != null) {
             updateFromSystem(system);
         }
     }
 
-    public String getSystemId() {
-        return config.systemId;
-    }
-
-    /** Called by the account handler after every poll. */
+    /** Called by the system bridge after every poll. */
     public void updateFromSystem(@Nullable SystemData system) {
         if (system == null) {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.GONE, "@text/offline.gone.system");
@@ -124,18 +99,18 @@ public abstract class MyVaillantBaseChildHandler extends BaseThingHandler {
 
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
-        MyVaillantAccountHandler account = getAccount();
-        if (account == null) {
+        MyVaillantSystemHandler systemHandler = getSystemHandler();
+        MyVaillantAccountHandler account = systemHandler == null ? null : systemHandler.getAccount();
+        if (systemHandler == null || account == null) {
             return;
         }
+        SystemData system = systemHandler.getSystemData();
         if (command instanceof RefreshType) {
-            SystemData system = account.getSystem(config.systemId);
             if (system != null) {
                 updateFromSystem(system);
             }
             return;
         }
-        SystemData system = account.getSystem(config.systemId);
         JsonObject object = system == null ? null : findObject(system);
         if (system == null || object == null) {
             logger.debug("Ignoring command {} for {}, no data available yet", command, channelUID);
@@ -152,54 +127,16 @@ public abstract class MyVaillantBaseChildHandler extends BaseThingHandler {
     protected abstract void handleWriteCommand(MyVaillantAccountHandler account, SystemData system, JsonObject object,
             String channelId, Command command);
 
-    protected @Nullable MyVaillantAccountHandler getAccount() {
+    protected @Nullable MyVaillantSystemHandler getSystemHandler() {
         Bridge bridge = getBridge();
         if (bridge == null) {
             return null;
         }
-        return bridge.getHandler() instanceof MyVaillantAccountHandler handler ? handler : null;
+        return bridge.getHandler() instanceof MyVaillantSystemHandler handler ? handler : null;
     }
 
-    // State helpers: null becomes UNDEF
-
-    protected static State temperature(@Nullable Double value) {
-        return value == null ? UnDefType.UNDEF : new QuantityType<>(value, SIUnits.CELSIUS);
-    }
-
-    protected static <Q extends Quantity<Q>> State quantity(@Nullable Double value, Unit<Q> unit) {
-        return value == null ? UnDefType.UNDEF : new QuantityType<>(value, unit);
-    }
-
-    protected static State decimal(@Nullable Double value) {
-        return value == null ? UnDefType.UNDEF : new DecimalType(value);
-    }
-
-    protected static State string(@Nullable String value) {
-        return value == null ? UnDefType.UNDEF : new StringType(value);
-    }
-
-    protected static State onOff(@Nullable Boolean value) {
-        return value == null ? UnDefType.UNDEF : OnOffType.from(value);
-    }
-
-    protected static State dateTime(@Nullable Instant value) {
-        return value == null ? UnDefType.UNDEF : new DateTimeType(value);
-    }
-
-    // Command helpers
-
-    protected static @Nullable Double toCelsius(Command command) {
-        if (command instanceof QuantityType<?> quantity) {
-            QuantityType<?> celsius = quantity.toUnit(SIUnits.CELSIUS);
-            return celsius == null ? null : celsius.doubleValue();
-        }
-        return command instanceof DecimalType decimal ? decimal.doubleValue() : null;
-    }
-
-    protected static @Nullable Double toNumber(Command command) {
-        if (command instanceof QuantityType<?> quantity) {
-            return quantity.doubleValue();
-        }
-        return command instanceof DecimalType decimal ? decimal.doubleValue() : null;
+    protected @Nullable MyVaillantAccountHandler getAccount() {
+        MyVaillantSystemHandler systemHandler = getSystemHandler();
+        return systemHandler == null ? null : systemHandler.getAccount();
     }
 }

@@ -23,7 +23,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 public class AccountConfiguration {
 
     /** E-mail address of the myVAILLANT account. */
-    public String email = "";
+    public String username = "";
     /** Password of the myVAILLANT account. */
     public String password = "";
     /** Brand of the app: vaillant, sdbg, bulex, glow-worm or demirdokum. */
@@ -34,4 +34,10 @@ public class AccountConfiguration {
     public int refreshInterval = 300;
     /** Interval for the energy statistics in minutes, 0 = disabled. */
     public int energyRefreshInterval = 1440;
+    /** Duration of a quick veto in hours. */
+    public double quickVetoDurationInHours = 3.0;
+    /** Duration of the away mode in days when it is switched on. */
+    public int holidayDurationInDays = 365;
+    /** Room temperature during the away mode (VRC700 only). */
+    public double holidaySetpoint = 15.0;
 }

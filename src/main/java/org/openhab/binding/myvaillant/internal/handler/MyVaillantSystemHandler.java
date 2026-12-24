@@ -13,6 +13,7 @@
 package org.openhab.binding.myvaillant.internal.handler;
 
 import static org.openhab.binding.myvaillant.internal.MyVaillantBindingConstants.*;
+import static org.openhab.binding.myvaillant.internal.handler.StateUtil.*;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -24,12 +25,20 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myvaillant.internal.api.ControlIdentifier;
 import org.openhab.binding.myvaillant.internal.api.JsonUtil;
 import org.openhab.binding.myvaillant.internal.api.SystemData;
+import org.openhab.binding.myvaillant.internal.config.SystemConfiguration;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.library.unit.Units;
+import org.openhab.core.thing.Bridge;
+import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
+import org.openhab.core.thing.ThingStatus;
+import org.openhab.core.thing.ThingStatusDetail;
+import org.openhab.core.thing.ThingStatusInfo;
+import org.openhab.core.thing.binding.BaseBridgeHandler;
 import org.openhab.core.types.Command;
+import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
 import org.openhab.core.types.UnDefType;
 import org.slf4j.Logger;
@@ -38,34 +47,120 @@ import org.slf4j.LoggerFactory;
 import com.google.gson.JsonObject;
 
 /**
- * Handler of the {@code system} thing: outdoor temperature, water pressure, away mode, fault codes and energy
- * statistics (today and yesterday).
+ * Handler of the {@code system} bridge: outdoor temperature, water pressure, away mode, fault codes and energy
+ * statistics (today and yesterday). It receives the data of its system from the account after every poll and passes
+ * it on to its zones, circuits and hot water cylinders.
  *
  * @author Simon Scherer - Initial contribution
  */
 @NonNullByDefault
-public class MyVaillantSystemHandler extends MyVaillantBaseChildHandler {
+public class MyVaillantSystemHandler extends BaseBridgeHandler {
 
     private final Logger logger = LoggerFactory.getLogger(MyVaillantSystemHandler.class);
+    private SystemConfiguration config = new SystemConfiguration();
+    private @Nullable SystemData systemData;
     private boolean propertiesSet = false;
 
-    public MyVaillantSystemHandler(Thing thing) {
-        super(thing);
+    public MyVaillantSystemHandler(Bridge bridge) {
+        super(bridge);
     }
 
     @Override
     public void initialize() {
+        config = getConfigAs(SystemConfiguration.class);
         propertiesSet = false;
-        super.initialize();
+        systemData = null;
+        if (config.systemId.isBlank()) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
+                    "@text/offline.conf-error.system-id");
+            return;
+        }
+        refreshFromAccount();
     }
 
     @Override
-    protected @Nullable JsonObject findObject(SystemData system) {
-        return system.system;
+    public void bridgeStatusChanged(ThingStatusInfo bridgeStatusInfo) {
+        if (bridgeStatusInfo.getStatus() == ThingStatus.ONLINE) {
+            refreshFromAccount();
+        } else {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
+        }
+    }
+
+    private void refreshFromAccount() {
+        MyVaillantAccountHandler account = getAccount();
+        Bridge bridge = getBridge();
+        if (account == null || bridge == null) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_UNINITIALIZED);
+            return;
+        }
+        if (bridge.getStatus() != ThingStatus.ONLINE) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
+            return;
+        }
+        SystemData system = account.getSystem(config.systemId);
+        if (system == null) {
+            // no data yet: ask the account for a poll soon
+            updateStatus(ThingStatus.UNKNOWN);
+            account.scheduleRefresh(1);
+        } else {
+            updateFromSystem(system);
+        }
+    }
+
+    public String getSystemId() {
+        return config.systemId;
+    }
+
+    /** Data of the last poll, null before the first one. */
+    public @Nullable SystemData getSystemData() {
+        return systemData;
+    }
+
+    public @Nullable MyVaillantAccountHandler getAccount() {
+        Bridge bridge = getBridge();
+        if (bridge == null) {
+            return null;
+        }
+        return bridge.getHandler() instanceof MyVaillantAccountHandler handler ? handler : null;
+    }
+
+    /** Called by the account handler after every poll. */
+    public void updateFromSystem(@Nullable SystemData system) {
+        systemData = system;
+        if (system == null) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.GONE, "@text/offline.gone.system");
+        } else {
+            if (getThing().getStatus() != ThingStatus.ONLINE) {
+                updateStatus(ThingStatus.ONLINE);
+            }
+            updateChannels(system, system.system);
+        }
+        for (Thing thing : getThing().getThings()) {
+            if (thing.getHandler() instanceof MyVaillantBaseChildHandler handler) {
+                handler.updateFromSystem(system);
+            }
+        }
     }
 
     @Override
-    protected void updateChannels(SystemData system, JsonObject json) {
+    public void handleCommand(ChannelUID channelUID, Command command) {
+        SystemData system = systemData;
+        if (command instanceof RefreshType) {
+            if (system != null) {
+                updateChannels(system, system.system);
+            }
+            return;
+        }
+        MyVaillantAccountHandler account = getAccount();
+        if (system == null || account == null) {
+            logger.debug("Ignoring command {} for {}, no data available yet", command, channelUID);
+            return;
+        }
+        handleWriteCommand(account, system, system.system, channelUID.getIdWithoutGroup(), command);
+    }
+
+    private void updateChannels(SystemData system, JsonObject json) {
         if (!propertiesSet) {
             updateSystemProperties(system, json);
         }
@@ -87,10 +182,10 @@ public class MyVaillantSystemHandler extends MyVaillantBaseChildHandler {
                 break;
             }
         }
-        updateState(CHANNEL_AWAY_MODE, OnOffType.from(away));
-        updateState(CHANNEL_AWAY_MODE_END, away ? dateTime(awayEnd) : UnDefType.UNDEF);
+        updateState(CHANNEL_HOLIDAY, OnOffType.from(away));
+        updateState(CHANNEL_HOLIDAY_END, away ? dateTime(awayEnd) : UnDefType.UNDEF);
 
-        updateState(CHANNEL_TROUBLE_CODE_ACTIVE, OnOffType.from(!system.troubleCodes.isEmpty()));
+        updateState(CHANNEL_HAS_TROUBLE_CODES, OnOffType.from(!system.troubleCodes.isEmpty()));
         updateState(CHANNEL_TROUBLE_CODES, new StringType(String.join("; ", system.troubleCodes)));
 
         // Energy today (values from the API are in Wh)
@@ -162,10 +257,9 @@ public class MyVaillantSystemHandler extends MyVaillantBaseChildHandler {
         }
     }
 
-    @Override
-    protected void handleWriteCommand(MyVaillantAccountHandler account, SystemData system, JsonObject json,
+    private void handleWriteCommand(MyVaillantAccountHandler account, SystemData system, JsonObject json,
             String channelId, Command command) {
-        if (CHANNEL_AWAY_MODE.equals(channelId) && command instanceof OnOffType onOff) {
+        if (CHANNEL_HOLIDAY.equals(channelId) && command instanceof OnOffType onOff) {
             if (system.controlIdentifier == ControlIdentifier.UNSUPPORTED) {
                 logger.info("Away mode is not available for system {} without a supported controller",
                         system.systemId);
@@ -175,8 +269,9 @@ public class MyVaillantSystemHandler extends MyVaillantBaseChildHandler {
             String systemId = system.systemId;
             if (onOff == OnOffType.ON) {
                 Instant start = Instant.now();
-                Instant end = start.plus(Duration.ofDays(Math.max(1, config.awayDurationDays)));
-                double setpoint = config.awaySetpoint;
+                Instant end = start
+                        .plus(Duration.ofDays(Math.max(1, account.getAccountConfiguration().holidayDurationInDays)));
+                double setpoint = account.getAccountConfiguration().holidaySetpoint;
                 account.execute("away mode on", api -> api.setAwayMode(systemId, start, end, setpoint));
             } else {
                 account.execute("away mode off", api -> api.cancelAwayMode(systemId));

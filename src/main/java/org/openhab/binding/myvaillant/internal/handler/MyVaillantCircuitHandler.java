@@ -13,6 +13,7 @@
 package org.openhab.binding.myvaillant.internal.handler;
 
 import static org.openhab.binding.myvaillant.internal.MyVaillantBindingConstants.*;
+import static org.openhab.binding.myvaillant.internal.handler.StateUtil.*;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;

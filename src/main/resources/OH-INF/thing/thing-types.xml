@@ -13,7 +13,7 @@
 		<semantic-equipment-tag>WebService</semantic-equipment-tag>
 
 		<config-description>
-			<parameter name="email" type="text" required="true">
+			<parameter name="username" type="text" required="true">
 				<context>email</context>
 				<label>E-Mail Address</label>
 				<description>E-mail address of your myVAILLANT account</description>
@@ -83,13 +83,30 @@
 				<default>1440</default>
 				<advanced>true</advanced>
 			</parameter>
+			<parameter name="quickVetoDurationInHours" type="decimal" min="0.5" max="12" step="0.5" unit="h">
+				<label>Quick Veto Duration</label>
+				<description>How long a quick veto lasts</description>
+				<default>3</default>
+			</parameter>
+			<parameter name="holidayDurationInDays" type="integer" min="1" max="365" unit="d">
+				<label>Away Mode Duration</label>
+				<description>Duration of the away mode when it is switched on</description>
+				<default>365</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="holidaySetpoint" type="decimal" min="5" max="30" step="0.5" unit="Cel">
+				<label>Away Mode Setpoint</label>
+				<description>Room temperature during away mode, only used by multiMATIC (VRC 700) controllers</description>
+				<default>15</default>
+				<advanced>true</advanced>
+			</parameter>
 		</config-description>
 	</bridge-type>
 
 	<!-- ========================================================================================== -->
 	<!-- System -->
 	<!-- ========================================================================================== -->
-	<thing-type id="system">
+	<bridge-type id="system">
 		<supported-bridge-type-refs>
 			<bridge-type-ref id="account"/>
 		</supported-bridge-type-refs>
@@ -98,61 +115,61 @@
 		<semantic-equipment-tag>HVAC</semantic-equipment-tag>
 		<channels>
 			<channel id="online" typeId="online"/>
-			<channel id="outdoorTemperature" typeId="temperature">
+			<channel id="outdoor-temperature" typeId="temperature">
 				<label>Outdoor Temperature</label>
 			</channel>
-			<channel id="outdoorTemperatureAverage24h" typeId="temperature">
+			<channel id="outdoor-temperature-average-24h" typeId="temperature">
 				<label>Outdoor Temperature 24h Average</label>
 			</channel>
-			<channel id="waterPressure" typeId="water-pressure"/>
-			<channel id="systemFlowTemperature" typeId="temperature">
+			<channel id="water-pressure" typeId="water-pressure"/>
+			<channel id="system-flow-temperature" typeId="temperature">
 				<label>System Flow Temperature</label>
 			</channel>
-			<channel id="energyManagerState" typeId="energy-manager-state"/>
-			<channel id="awayMode" typeId="away-mode"/>
-			<channel id="awayModeEnd" typeId="date-time">
+			<channel id="energy-manager-state" typeId="energy-manager-state"/>
+			<channel id="holiday" typeId="holiday"/>
+			<channel id="holiday-end" typeId="date-time">
 				<label>Away Mode End</label>
 			</channel>
-			<channel id="troubleCodeActive" typeId="trouble-code-active"/>
-			<channel id="troubleCodes" typeId="trouble-codes"/>
-			<channel id="energyConsumedHeating" typeId="energy">
+			<channel id="has-trouble-codes" typeId="has-trouble-codes"/>
+			<channel id="trouble-codes" typeId="trouble-codes"/>
+			<channel id="energy-consumed-heating" typeId="energy">
 				<label>Electricity Heating Today</label>
 				<description>Electrical energy consumed for heating today</description>
 			</channel>
-			<channel id="energyConsumedDhw" typeId="energy">
+			<channel id="energy-consumed-dhw" typeId="energy">
 				<label>Electricity Hot Water Today</label>
 				<description>Electrical energy consumed for hot water today</description>
 			</channel>
-			<channel id="energyEnvironmentHeating" typeId="energy">
+			<channel id="energy-environment-heating" typeId="energy">
 				<label>Environmental Energy Heating Today</label>
 				<description>Energy taken from the environment for heating today</description>
 			</channel>
-			<channel id="energyEnvironmentDhw" typeId="energy">
+			<channel id="energy-environment-dhw" typeId="energy">
 				<label>Environmental Energy Hot Water Today</label>
 				<description>Energy taken from the environment for hot water today</description>
 			</channel>
-			<channel id="energyGeneratedHeating" typeId="energy">
+			<channel id="energy-generated-heating" typeId="energy">
 				<label>Heat Generated Heating Today</label>
 				<description>Heat delivered for heating today</description>
 			</channel>
-			<channel id="energyGeneratedDhw" typeId="energy">
+			<channel id="energy-generated-dhw" typeId="energy">
 				<label>Heat Generated Hot Water Today</label>
 				<description>Heat delivered for hot water today</description>
 			</channel>
-			<channel id="copToday" typeId="cop"/>
-			<channel id="energyConsumedYesterday" typeId="energy">
+			<channel id="cop-today" typeId="cop"/>
+			<channel id="energy-consumed-yesterday" typeId="energy">
 				<label>Electricity Yesterday</label>
 				<description>Electrical energy consumed yesterday (heating and hot water)</description>
 			</channel>
-			<channel id="energyEnvironmentYesterday" typeId="energy">
+			<channel id="energy-environment-yesterday" typeId="energy">
 				<label>Environmental Energy Yesterday</label>
 				<description>Energy taken from the environment yesterday (heating and hot water)</description>
 			</channel>
-			<channel id="energyGeneratedYesterday" typeId="energy">
+			<channel id="energy-generated-yesterday" typeId="energy">
 				<label>Heat Generated Yesterday</label>
 				<description>Heat delivered yesterday (heating and hot water)</description>
 			</channel>
-			<channel id="copYesterday" typeId="cop">
+			<channel id="cop-yesterday" typeId="cop">
 				<label>Performance Factor Yesterday</label>
 				<description>Heat generated divided by electricity consumed yesterday</description>
 			</channel>
@@ -166,62 +183,50 @@
 				<label>System ID</label>
 				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
 			</parameter>
-			<parameter name="awayDurationDays" type="integer" min="1" max="365" unit="d">
-				<label>Away Mode Duration</label>
-				<description>Duration of the away mode when it is switched on</description>
-				<default>365</default>
-				<advanced>true</advanced>
-			</parameter>
-			<parameter name="awaySetpoint" type="decimal" min="5" max="30" step="0.5" unit="Cel">
-				<label>Away Mode Setpoint</label>
-				<description>Room temperature during away mode, only used by multiMATIC (VRC 700) controllers</description>
-				<default>15</default>
-				<advanced>true</advanced>
-			</parameter>
 		</config-description>
-	</thing-type>
+	</bridge-type>
 
 	<!-- ========================================================================================== -->
 	<!-- Zone -->
 	<!-- ========================================================================================== -->
 	<thing-type id="zone">
 		<supported-bridge-type-refs>
-			<bridge-type-ref id="account"/>
+			<bridge-type-ref id="system"/>
 		</supported-bridge-type-refs>
 		<label>myVAILLANT Zone</label>
 		<description>Heating zone of the system controller</description>
 		<semantic-equipment-tag>Thermostat</semantic-equipment-tag>
 		<channels>
-			<channel id="currentTemperature" typeId="temperature">
+			<channel id="current-room-temperature" typeId="temperature">
 				<label>Room Temperature</label>
 			</channel>
-			<channel id="currentHumidity" typeId="humidity"/>
-			<channel id="desiredTemperature" typeId="temperature">
+			<channel id="current-room-humidity" typeId="humidity"/>
+			<channel id="desired-room-temperature-setpoint" typeId="temperature">
 				<label>Current Target Temperature</label>
 				<description>Room temperature the zone is currently heating to</description>
 			</channel>
-			<channel id="heatingState" typeId="heating-state"/>
-			<channel id="specialFunction" typeId="zone-special-function"/>
-			<channel id="heatingMode" typeId="operation-mode">
+			<channel id="heating-state" typeId="heating-state"/>
+			<channel id="current-special-function" typeId="zone-special-function"/>
+			<channel id="operation-mode-heating" typeId="operation-mode">
 				<label>Heating Mode</label>
 			</channel>
-			<channel id="manualSetpoint" typeId="room-setpoint">
+			<channel id="manual-mode-setpoint-heating" typeId="room-setpoint">
 				<label>Manual Mode Temperature</label>
 				<description>Room temperature in manual mode (DAY temperature on multiMATIC)</description>
 			</channel>
-			<channel id="setBackTemperature" typeId="room-setpoint">
+			<channel id="set-back-temperature" typeId="room-setpoint">
 				<label>Set Back Temperature</label>
 				<description>Room temperature outside the time windows (and in away mode)</description>
 			</channel>
-			<channel id="quickVeto" typeId="quick-veto"/>
-			<channel id="quickVetoTemperature" typeId="room-setpoint">
+			<channel id="quick-veto" typeId="quick-veto"/>
+			<channel id="quick-veto-temperature" typeId="room-setpoint">
 				<label>Quick Veto Temperature</label>
 				<description>Sending a temperature temporarily overrides the time program (quick veto)</description>
 			</channel>
-			<channel id="quickVetoEnd" typeId="date-time">
+			<channel id="quick-veto-end" typeId="date-time">
 				<label>Quick Veto End</label>
 			</channel>
-			<channel id="coolingMode" typeId="operation-mode">
+			<channel id="operation-mode-cooling" typeId="operation-mode">
 				<label>Cooling Mode</label>
 				<description>Operating mode for cooling (only for systems with cooling)</description>
 			</channel>
@@ -231,19 +236,10 @@
 		</properties>
 		<representation-property>uniqueId</representation-property>
 		<config-description>
-			<parameter name="systemId" type="text" required="true">
-				<label>System ID</label>
-				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
-			</parameter>
 			<parameter name="index" type="integer" min="0" required="true">
 				<label>Zone Index</label>
 				<description>Index of the zone (0 = first zone)</description>
 				<default>0</default>
-			</parameter>
-			<parameter name="quickVetoDuration" type="decimal" min="0.5" max="12" step="0.5" unit="h">
-				<label>Quick Veto Duration</label>
-				<description>How long a quick veto lasts</description>
-				<default>3</default>
 			</parameter>
 		</config-description>
 	</thing-type>
@@ -253,40 +249,36 @@
 	<!-- ========================================================================================== -->
 	<thing-type id="circuit">
 		<supported-bridge-type-refs>
-			<bridge-type-ref id="account"/>
+			<bridge-type-ref id="system"/>
 		</supported-bridge-type-refs>
 		<label>myVAILLANT Heating Circuit</label>
 		<description>Heating circuit with flow temperature and heating curve</description>
 		<semantic-equipment-tag>HVAC</semantic-equipment-tag>
 		<channels>
-			<channel id="circuitState" typeId="circuit-state"/>
-			<channel id="flowTemperature" typeId="temperature">
+			<channel id="circuit-state" typeId="circuit-state"/>
+			<channel id="current-flow-temperature" typeId="temperature">
 				<label>Flow Temperature</label>
 			</channel>
-			<channel id="flowSetpoint" typeId="temperature">
+			<channel id="flow-temperature-setpoint" typeId="temperature">
 				<label>Flow Setpoint</label>
 				<description>Flow temperature currently requested by the controller</description>
 			</channel>
-			<channel id="heatingCurve" typeId="heating-curve"/>
-			<channel id="minFlowTemperature" typeId="flow-setpoint">
+			<channel id="heating-curve" typeId="heating-curve"/>
+			<channel id="min-flow-temperature-setpoint" typeId="flow-setpoint">
 				<label>Minimum Flow Temperature</label>
 			</channel>
-			<channel id="maxFlowTemperature" typeId="temperature">
+			<channel id="max-flow-temperature-setpoint" typeId="temperature">
 				<label>Maximum Flow Temperature</label>
 			</channel>
-			<channel id="heatDemandLimit" typeId="outdoor-limit"/>
-			<channel id="calculatedState" typeId="calculated-state"/>
-			<channel id="coolingAllowed" typeId="cooling-allowed"/>
+			<channel id="heat-demand-limited-by-outside-temperature" typeId="outdoor-limit"/>
+			<channel id="calculated-energy-manager-state" typeId="calculated-state"/>
+			<channel id="cooling-allowed" typeId="cooling-allowed"/>
 		</channels>
 		<properties>
 			<property name="vendor">Vaillant</property>
 		</properties>
 		<representation-property>uniqueId</representation-property>
 		<config-description>
-			<parameter name="systemId" type="text" required="true">
-				<label>System ID</label>
-				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
-			</parameter>
 			<parameter name="index" type="integer" min="0" required="true">
 				<label>Circuit Index</label>
 				<description>Index of the heating circuit (0 = first circuit)</description>
@@ -306,31 +298,27 @@
 	<!-- ========================================================================================== -->
 	<thing-type id="dhw">
 		<supported-bridge-type-refs>
-			<bridge-type-ref id="account"/>
+			<bridge-type-ref id="system"/>
 		</supported-bridge-type-refs>
 		<label>myVAILLANT Hot Water</label>
 		<description>Domestic hot water cylinder</description>
 		<semantic-equipment-tag>WaterHeater</semantic-equipment-tag>
 		<channels>
-			<channel id="currentTemperature" typeId="temperature">
+			<channel id="current-temperature" typeId="temperature">
 				<label>Hot Water Temperature</label>
 			</channel>
-			<channel id="setpoint" typeId="dhw-setpoint"/>
-			<channel id="operationMode" typeId="operation-mode">
+			<channel id="tapping-setpoint" typeId="dhw-setpoint"/>
+			<channel id="operation-mode" typeId="operation-mode">
 				<label>Hot Water Mode</label>
 			</channel>
 			<channel id="boost" typeId="dhw-boost"/>
-			<channel id="specialFunction" typeId="dhw-special-function"/>
+			<channel id="current-special-function" typeId="dhw-special-function"/>
 		</channels>
 		<properties>
 			<property name="vendor">Vaillant</property>
 		</properties>
 		<representation-property>uniqueId</representation-property>
 		<config-description>
-			<parameter name="systemId" type="text" required="true">
-				<label>System ID</label>
-				<description>ID of the system in the myVAILLANT cloud (filled by discovery)</description>
-			</parameter>
 			<parameter name="index" type="integer" min="0" required="true">
 				<label>Hot Water Index</label>
 				<description>Index of the hot water cylinder (usually 255)</description>
@@ -569,7 +557,7 @@
 		</tags>
 	</channel-type>
 
-	<channel-type id="away-mode">
+	<channel-type id="holiday">
 		<item-type>Switch</item-type>
 		<label>Away Mode</label>
 		<description>Holiday / away mode for the whole system</description>
@@ -598,7 +586,7 @@
 		<state readOnly="true" pattern="%1$td.%1$tm.%1$tY %1$tH:%1$tM"/>
 	</channel-type>
 
-	<channel-type id="trouble-code-active">
+	<channel-type id="has-trouble-codes">
 		<item-type>Switch</item-type>
 		<label>Fault Active</label>
 		<description>At least one device reports a diagnostic trouble code</description>

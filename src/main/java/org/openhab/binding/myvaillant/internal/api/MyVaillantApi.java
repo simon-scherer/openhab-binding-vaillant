@@ -195,6 +195,12 @@ public class MyVaillantApi {
                         location != null ? location.replaceAll("code=[^&]*", "code=***") : "-",
                         form.containsKey("altcha"), cookieNames(), error.reason(), error.detail());
                 String detail = error.detail();
+                int status = loginResponse.statusCode();
+                if (status >= 500 || (status >= 400 && error.reason() != LoginErrorReason.ERROR_PAGE)) {
+                    // not an answer to the submitted credentials, e.g. a gateway error or rate limit
+                    throw new MyVaillantApiException("Vaillant login failed with HTTP " + status, status,
+                            (Throwable) null);
+                }
                 switch (error.reason()) {
                     case INVALID_CREDENTIALS:
                     case REJECTED:
@@ -206,6 +212,11 @@ public class MyVaillantApi {
                                 "Vaillant requires an action before the next login (e.g. new terms of use or a "
                                         + "password change)" + (detail != null ? ": " + detail : "")
                                         + ". Please log in once in the myVAILLANT app.");
+                    case ERROR_PAGE:
+                        // the message may blame the password although it is correct, so another attempt makes sense
+                        throw new MyVaillantLoginException("The Vaillant login shows an error page"
+                                + (detail != null ? ": " + detail : "")
+                                + ". This also happens with valid credentials during outages; trying again later.");
                     case ALTCHA_FAILED:
                         throw new MyVaillantLoginException(
                                 "Vaillant rejected the ALTCHA check" + (detail != null ? ": " + detail : ""));
@@ -717,7 +728,7 @@ public class MyVaillantApi {
     // Helpers
     // ---------------------------------------------------------------------------------------------------------------
 
-    /** Why Keycloak showed a page instead of redirecting after the login form (like myPyllant 0.9.23). */
+    /** Why Keycloak showed a page instead of redirecting after the login form (like myPyllant 0.9.24). */
     enum LoginErrorReason {
         /** Wrong e-mail address or password */
         INVALID_CREDENTIALS,
@@ -727,6 +738,8 @@ public class MyVaillantApi {
         ACTION_REQUIRED,
         /** The login form with another error, e.g. a disabled account */
         REJECTED,
+        /** An error page (HTTP 400) instead of the login form, shown for valid credentials as well during outages */
+        ERROR_PAGE,
         UNKNOWN
     }
 
@@ -737,6 +750,8 @@ public class MyVaillantApi {
             .compile("<span[^>]*\\bid=\"input-error\"[^>]*>(.*?)</span>", Pattern.DOTALL);
     private static final Pattern LOGIN_ALERT = Pattern.compile(
             "class=\"alert-(?:error|warning)\\b[^\"]*\".*?<span[^>]*>\\s*([^<\\s][^<]*?)\\s*</span>", Pattern.DOTALL);
+    private static final Pattern LOGIN_ERROR_PAGE = Pattern
+            .compile("<div[^>]*\\bid=\"kc-error-message\"[^>]*>.*?<p[^>]*>(.*?)</p>", Pattern.DOTALL);
     private static final Pattern LOGIN_PAGE_TITLE = Pattern.compile("<h1[^>]*\\bid=\"kc-page-title\"[^>]*>(.*?)</h1>",
             Pattern.DOTALL);
 
@@ -744,6 +759,9 @@ public class MyVaillantApi {
     static LoginError classifyLoginError(@Nullable String html) {
         if (html == null || html.isBlank()) {
             return new LoginError(LoginErrorReason.UNKNOWN, null);
+        }
+        if (LOGIN_ERROR_PAGE.matcher(html).find()) {
+            return new LoginError(LoginErrorReason.ERROR_PAGE, htmlText(LOGIN_ERROR_PAGE, html));
         }
         String alert = htmlText(LOGIN_ALERT, html);
         String inputError = htmlText(LOGIN_INPUT_ERROR, html);

@@ -29,6 +29,7 @@ import java.util.Optional;
 import javax.net.ssl.SSLSession;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -104,6 +105,28 @@ public class MyVaillantApiRequestTest {
     }
 
     @Test
+    public void distinguishesRejectedCredentialsFromOutagesOfTheLogin() {
+        FakeCloud api = new FakeCloud();
+        api.loginResponse = new Response(200, "<form id=\"kc-form-login\"><span id=\"input-error\">"
+                + "Invalid username or password.</span>", Map.of());
+        assertThrows(MyVaillantAuthenticationException.class, api::getHomes);
+
+        String errorPage = "<h1 id=\"kc-page-title\">We are sorry...</h1><div id=\"kc-error-message\">"
+                + "<p class=\"instruction\">Invalid username or password.</p></div>";
+        api.loginResponse = new Response(400, errorPage, Map.of());
+        String message = assertThrows(MyVaillantLoginException.class, api::getHomes).getMessage();
+        assertTrue(message != null && message.contains("Invalid username or password."));
+
+        for (int status : new int[] { 400, 429, 503 }) {
+            api.loginResponse = new Response(status, status == 503 ? errorPage : "Error", Map.of());
+            MyVaillantApiException e = assertThrows(MyVaillantApiException.class, api::getHomes);
+            assertEquals(status, e.getStatusCode());
+            assertEquals(status == 429, e.isRateLimited());
+            assertFalse(e instanceof MyVaillantAuthenticationException);
+        }
+    }
+
+    @Test
     public void sendsNothingAfterClose() {
         FakeCloud api = new FakeCloud();
         api.close();
@@ -116,6 +139,9 @@ public class MyVaillantApiRequestTest {
     private static class FakeCloud extends MyVaillantApi {
         final List<String> requests = new ArrayList<>();
         int logins = 0;
+        /** Answer to the submitted login form; without one the login succeeds without showing the form. */
+        @Nullable
+        Response loginResponse;
         private final List<Response> answers = new ArrayList<>();
 
         FakeCloud() {
@@ -131,10 +157,20 @@ public class MyVaillantApiRequestTest {
             String url = request.uri().toString();
             if (url.contains("/openid-connect/auth?")) {
                 logins++;
+                if (loginResponse != null) {
+                    return new Response(200,
+                            "<form action=\"" + url.replaceAll("/protocol/.*", "/login-actions/authenticate?x=1\">"),
+                            Map.of());
+                }
                 return new Response(302, "", Map.of("Location", List.of("app://login?code=c")));
             }
             if (url.endsWith("/openid-connect/token")) {
                 return new Response(200, TOKEN, Map.of());
+            }
+            Response localLoginResponse = loginResponse;
+            if (localLoginResponse != null) {
+                return url.contains("/login-actions/authenticate?") ? localLoginResponse
+                        : new Response(500, "", Map.of()); // no ALTCHA challenge
             }
             requests.add(url);
             if (answers.isEmpty()) {

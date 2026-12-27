@@ -147,7 +147,7 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
 
     /** False when the thing was disposed or initialized again since the work with this client started. */
     private boolean isCurrent(MyVaillantApi localApi) {
-        return localApi == api;
+        return localApi.equals(api);
     }
 
     @Override
@@ -276,7 +276,7 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
             if (localApi == null) {
                 return;
             }
-            if (localApi != stateOwner) {
+            if (!localApi.equals(stateOwner)) {
                 resetState(localApi);
             }
             if (Instant.now().isBefore(pausedUntil)) {

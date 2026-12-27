@@ -200,7 +200,8 @@ public class MyVaillantAccountHandlerTest {
         TestHandler handler = new TestHandler(bridge, apis);
         handler.setCallback((ThingHandlerCallback) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] { ThingHandlerCallback.class }, (proxy, method, args) -> {
-                    if ("statusUpdated".equals(method.getName()) && args[1] instanceof ThingStatusInfo info) {
+                    if ("statusUpdated".equals(method.getName()) && args != null
+                            && args[1] instanceof ThingStatusInfo info) {
                         statuses.add(info);
                     }
                     return method.getReturnType() == boolean.class ? false : null;

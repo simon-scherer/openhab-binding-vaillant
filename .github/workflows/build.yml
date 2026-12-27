@@ -71,10 +71,12 @@ jobs:
 
       - name: Add binding to the add-ons reactor
         run: |
+          # openHAB 5.3 contains the official binding with the same name, this one replaces it in the checkout
+          rm -rf openhab-addons/bundles/$BUNDLE
           cp -r binding openhab-addons/bundles/$BUNDLE
           rm -rf openhab-addons/bundles/$BUNDLE/.git openhab-addons/bundles/$BUNDLE/.github
           sed -i "0,/<version>[^<]*<\/version>/s//<version>${OPENHAB_VERSION}<\/version>/" openhab-addons/bundles/$BUNDLE/pom.xml
-          sed -i "0,/<modules>/s||<modules>\n    <module>$BUNDLE</module>|" openhab-addons/bundles/pom.xml
+          grep -q "<module>$BUNDLE</module>" openhab-addons/bundles/pom.xml || sed -i "0,/<modules>/s||<modules>\n    <module>$BUNDLE</module>|" openhab-addons/bundles/pom.xml
 
       - name: Build and test
         working-directory: openhab-addons

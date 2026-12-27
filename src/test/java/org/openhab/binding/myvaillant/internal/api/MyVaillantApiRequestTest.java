@@ -29,7 +29,6 @@ import java.util.Optional;
 import javax.net.ssl.SSLSession;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -145,6 +144,8 @@ public class MyVaillantApiRequestTest {
         }
     }
 
+    // the inherited signatures of the JDK have no null annotations
+    @NonNullByDefault({})
     private record Response(int statusCode, String body,
             Map<String, List<String>> headerMap) implements HttpResponse<String> {
 
@@ -169,7 +170,7 @@ public class MyVaillantApiRequestTest {
         }
 
         @Override
-        public @Nullable URI uri() {
+        public URI uri() {
             return null;
         }
 

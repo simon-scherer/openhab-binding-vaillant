@@ -22,7 +22,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -100,10 +102,14 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
     private final Map<String, Map<String, Double>> energy = new ConcurrentHashMap<>();
 
     private AccountConfiguration config = new AccountConfiguration();
-    private @Nullable MyVaillantApi api;
+    private final Object jobLock = new Object();
+    /** Client of the current session: replaced by initialize(), null after dispose(). */
+    private volatile @Nullable MyVaillantApi api;
     private @Nullable ScheduledFuture<?> pollJob;
     private @Nullable ScheduledFuture<?> refreshJob;
-    private @Nullable MyVaillantDiscoveryService discoveryService;
+    private volatile @Nullable MyVaillantDiscoveryService discoveryService;
+    /** Client the polling state below belongs to; the state is only used while holding pollLock. */
+    private @Nullable MyVaillantApi stateOwner;
     private List<JsonObject> homes = new ArrayList<>();
     private Instant homesFetched = Instant.EPOCH;
     private Instant slowFetched = Instant.EPOCH;
@@ -124,34 +130,48 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
                     "@text/offline.conf-error.credentials");
             return;
         }
-        String brand = config.brand.isBlank() ? "vaillant" : config.brand.trim().toLowerCase();
-        api = new MyVaillantApi(config.username.trim(), config.password, brand, config.country.trim().toLowerCase());
-        homes = new ArrayList<>();
-        homesFetched = Instant.EPOCH;
-        slowFetched = Instant.EPOCH;
-        nextEnergyFetch = Instant.EPOCH;
-        pausedUntil = Instant.EPOCH;
-        energyPausedUntil = Instant.EPOCH;
         updateStatus(ThingStatus.UNKNOWN);
         int interval = Math.max(60, config.refreshInterval);
-        pollJob = scheduler.scheduleWithFixedDelay(this::poll, 0, interval, TimeUnit.SECONDS);
+        synchronized (jobLock) {
+            api = createApi(config);
+            pollJob = scheduler.scheduleWithFixedDelay(this::poll, 0, interval, TimeUnit.SECONDS);
+        }
+    }
+
+    /** Creates the API client, replaced in tests. */
+    MyVaillantApi createApi(AccountConfiguration config) {
+        String brand = config.brand.isBlank() ? "vaillant" : config.brand.trim().toLowerCase(Locale.ROOT);
+        return new MyVaillantApi(config.username.trim(), config.password, brand,
+                config.country.trim().toLowerCase(Locale.ROOT));
+    }
+
+    /** False when the thing was disposed or initialized again since the work with this client started. */
+    private boolean isCurrent(MyVaillantApi localApi) {
+        return localApi == api;
     }
 
     @Override
     public void dispose() {
-        ScheduledFuture<?> job = pollJob;
-        if (job != null) {
-            job.cancel(true);
+        MyVaillantApi localApi;
+        synchronized (jobLock) {
+            // work that is still running recognizes by this that its results are obsolete
+            localApi = api;
+            api = null;
+            ScheduledFuture<?> job = pollJob;
+            if (job != null) {
+                job.cancel(true);
+            }
+            pollJob = null;
+            job = refreshJob;
+            if (job != null) {
+                job.cancel(true);
+            }
+            refreshJob = null;
         }
-        pollJob = null;
-        job = refreshJob;
-        if (job != null) {
-            job.cancel(true);
+        if (localApi != null) {
+            localApi.close();
         }
-        refreshJob = null;
-        api = null;
         systems.clear();
-        connectionStatuses.clear();
         super.dispose();
     }
 
@@ -189,35 +209,75 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
      * @param description text for the log
      */
     public void execute(String description, ApiCall call) {
+        MyVaillantApi localApi = api;
+        if (localApi == null) {
+            return;
+        }
         scheduler.execute(() -> {
-            MyVaillantApi localApi = api;
-            if (localApi == null) {
+            if (!isCurrent(localApi)) {
                 return;
             }
             try {
                 call.run(localApi);
                 logger.debug("myVAILLANT command executed: {}", description);
             } catch (MyVaillantApiException e) {
-                logger.warn("myVAILLANT command '{}' failed: {}", description, e.getMessage());
+                if (e.getStatusCode() >= 400 && !e.isRateLimited() && isCurrent(localApi)) {
+                    // Vaillant rejected the command itself, the user has to know that it had no effect
+                    logger.warn("myVAILLANT command '{}' failed: {}", description, e.getMessage());
+                } else {
+                    logger.debug("myVAILLANT command '{}' failed: {}", description, e.getMessage());
+                }
             }
-            scheduleRefresh(REFRESH_AFTER_COMMAND_SECONDS);
+            if (isCurrent(localApi)) {
+                scheduleRefresh(REFRESH_AFTER_COMMAND_SECONDS);
+            }
         });
     }
 
     /** Schedules an extra poll; a pending one is replaced. */
-    public synchronized void scheduleRefresh(int delaySeconds) {
-        ScheduledFuture<?> job = refreshJob;
-        if (job != null && !job.isDone()) {
-            job.cancel(false);
+    public void scheduleRefresh(int delaySeconds) {
+        synchronized (jobLock) {
+            if (api == null) {
+                return;
+            }
+            ScheduledFuture<?> job = refreshJob;
+            if (job != null) {
+                job.cancel(false);
+            }
+            refreshJob = scheduler.schedule(this::poll, delaySeconds, TimeUnit.SECONDS);
         }
-        refreshJob = scheduler.schedule(this::poll, delaySeconds, TimeUnit.SECONDS);
     }
 
-    private void poll() {
+    /** Forgets everything read with an earlier configuration. Called while holding pollLock. */
+    private void resetState(MyVaillantApi localApi) {
+        stateOwner = localApi;
+        homes = new ArrayList<>();
+        homesFetched = Instant.EPOCH;
+        slowFetched = Instant.EPOCH;
+        nextEnergyFetch = Instant.EPOCH;
+        pausedUntil = Instant.EPOCH;
+        energyPausedUntil = Instant.EPOCH;
+        skippedSystems.clear();
+        retainSystems(Set.of());
+    }
+
+    /** Drops the data of all other systems, e.g. of those removed from the account. */
+    private void retainSystems(Set<String> systemIds) {
+        systems.keySet().retainAll(systemIds);
+        currentSystems.keySet().retainAll(systemIds);
+        troubleCodes.keySet().retainAll(systemIds);
+        connectionStatuses.keySet().retainAll(systemIds);
+        energy.keySet().retainAll(systemIds);
+    }
+
+    void poll() {
         synchronized (pollLock) {
             MyVaillantApi localApi = api;
             if (localApi == null) {
                 return;
+            }
+            if (localApi != stateOwner) {
+                resetState(localApi);
             }
             if (Instant.now().isBefore(pausedUntil)) {
                 logger.debug("Polling paused until {}", pausedUntil);
@@ -225,6 +285,9 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
             }
             try {
                 pollSystems(localApi);
+                if (!isCurrent(localApi)) {
+                    return;
+                }
                 if (Instant.now().isBefore(energyPausedUntil)) {
                     updateStatus(ThingStatus.ONLINE, ThingStatusDetail.NONE, "Energy statistics paused until "
                             + formatLocal(energyPausedUntil) + " (Vaillant API quota exhausted)");
@@ -232,35 +295,46 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
                     updateStatus(ThingStatus.ONLINE);
                 }
                 distribute();
-            } catch (MyVaillantAuthenticationException e) {
-                pausedUntil = Instant.now().plus(AUTH_BACKOFF);
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
-            } catch (MyVaillantLoginException e) {
-                pausedUntil = Instant.now().plus(LOGIN_BACKOFF);
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
             } catch (MyVaillantApiException e) {
-                if (e.isQuotaExceeded()) {
-                    Duration wait = e.getQuotaReplenishedIn();
-                    if (wait == null || wait.compareTo(QUOTA_MAX_WAIT) > 0) {
-                        wait = QUOTA_MAX_WAIT;
-                    }
-                    pausedUntil = Instant.now().plus(wait).plusSeconds(60);
-                    logger.warn("myVAILLANT API quota exhausted, polling paused until {}", formatLocal(pausedUntil));
-                    updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
-                            "Vaillant API quota exhausted, next request " + formatLocal(pausedUntil)
-                                    + ". Other apps using the same account (e.g. Home Assistant) share the quota.");
+                if (isCurrent(localApi)) {
+                    handlePollError(e);
+                } else {
+                    logger.debug("Ignoring the result of an obsolete poll: {}", e.getMessage());
+                }
+            } catch (RuntimeException e) {
+                if (!isCurrent(localApi)) {
+                    logger.debug("Ignoring the error of an obsolete poll", e);
                     return;
                 }
-                if (e.isRateLimited()) {
-                    pausedUntil = Instant.now().plus(RATE_LIMIT_BACKOFF);
-                }
-                logger.debug("Polling myVAILLANT failed: {}", e.getMessage());
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
-            } catch (RuntimeException e) {
                 logger.warn("Unexpected error while polling myVAILLANT", e);
                 updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
             }
         }
+    }
+
+    /** Shows the error as thing status and pauses polling where another attempt would not help yet. */
+    private void handlePollError(MyVaillantApiException e) {
+        logger.debug("Polling myVAILLANT failed: {}", e.getMessage());
+        if (e instanceof MyVaillantAuthenticationException) {
+            pausedUntil = Instant.now().plus(AUTH_BACKOFF);
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+            return;
+        }
+        String message = e.getMessage();
+        if (e instanceof MyVaillantLoginException) {
+            pausedUntil = Instant.now().plus(LOGIN_BACKOFF);
+        } else if (e.isQuotaExceeded()) {
+            Duration wait = e.getQuotaReplenishedIn();
+            if (wait == null || wait.compareTo(QUOTA_MAX_WAIT) > 0) {
+                wait = QUOTA_MAX_WAIT;
+            }
+            pausedUntil = Instant.now().plus(wait).plusSeconds(60);
+            message = "Vaillant API quota exhausted, next request " + formatLocal(pausedUntil)
+                    + ". Other apps using the same account (e.g. Home Assistant) share the quota.";
+        } else if (e.isRateLimited()) {
+            pausedUntil = Instant.now().plus(RATE_LIMIT_BACKOFF);
+        }
+        updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, message);
     }
 
     private void pollSystems(MyVaillantApi api) throws MyVaillantApiException {
@@ -275,17 +349,19 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
         boolean energyDue = config.energyRefreshInterval > 0 && now.isAfter(energyPausedUntil)
                 && !now.isBefore(nextEnergyFetch);
 
+        Set<String> systemIds = new HashSet<>();
         for (JsonObject home : homes) {
             String systemId = JsonUtil.str(home, "systemId");
             if (systemId == null) {
                 continue;
             }
+            systemIds.add(systemId);
             ControlIdentifier controlIdentifier = api.getControlIdentifier(systemId);
             if (controlIdentifier == ControlIdentifier.SCF) {
                 // like myPyllant 0.9.19: scf/iQconnect systems have no aggregate system endpoint
                 if (skippedSystems.add(systemId)) {
                     logger.info("myVAILLANT system {} uses a controller that is not supported ({}), skipping",
-                            systemId, controlIdentifier.name().toLowerCase());
+                            systemId, controlIdentifier.name().toLowerCase(Locale.ROOT));
                 }
                 continue;
             }
@@ -361,7 +437,7 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
                         // only the energy statistics pause, the rest keeps working
                         Duration wait = e.getQuotaReplenishedIn();
                         energyPausedUntil = now.plus(wait != null ? wait : QUOTA_MAX_WAIT).plusSeconds(60);
-                        logger.info("Energy statistics paused until {}: {}", formatLocal(energyPausedUntil),
+                        logger.debug("Energy statistics paused until {}: {}", formatLocal(energyPausedUntil),
                                 e.getMessage());
                     } else {
                         logger.debug("Could not get energy data: {}", e.getMessage());
@@ -377,6 +453,7 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
                             troubleCodes.getOrDefault(systemId, List.of()), energy.getOrDefault(systemId, Map.of())));
         }
 
+        retainSystems(systemIds);
         if (slowDue) {
             slowFetched = now;
         }
@@ -444,15 +521,16 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
         return DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").format(instant.atZone(timeZoneProvider.getTimeZone()));
     }
 
-    private static List<JsonObject> parseHomes(JsonElement response) {
+    private static List<JsonObject> parseHomes(JsonElement response) throws MyVaillantApiException {
+        if (!response.isJsonArray()) {
+            throw new MyVaillantApiException("Unexpected response for the list of systems");
+        }
         List<JsonObject> result = new ArrayList<>();
-        if (response.isJsonArray()) {
-            for (JsonElement element : response.getAsJsonArray()) {
-                if (element.isJsonObject()) {
-                    String systemId = JsonUtil.str(element.getAsJsonObject(), "systemId");
-                    if (systemId != null && !systemId.isBlank()) {
-                        result.add(element.getAsJsonObject());
-                    }
+        for (JsonElement element : response.getAsJsonArray()) {
+            if (element.isJsonObject()) {
+                String systemId = JsonUtil.str(element.getAsJsonObject(), "systemId");
+                if (systemId != null && !systemId.isBlank()) {
+                    result.add(element.getAsJsonObject());
                 }
             }
         }
@@ -532,11 +610,12 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
                 try {
                     JsonElement buckets = api.getEnergyBuckets(systemId, deviceUuid, operationMode, valueType,
                             yesterday, tomorrow, "DAY");
-                    double[] values = splitBuckets(buckets, today.toInstant());
+                    @Nullable
+                    Double[] values = splitBuckets(buckets, today.toInstant());
                     logger.debug("Energy {} / {}: yesterday {} Wh, today {} Wh (data until {})", deviceName, key,
                             values[0], values[1], JsonUtil.str(data, "to"));
-                    result.merge("Y_" + key, values[0], Double::sum);
-                    result.merge(key, values[1], Double::sum);
+                    addValue(result, "Y_" + key, values[0]);
+                    addValue(result, key, values[1]);
                     ok++;
                 } catch (MyVaillantApiException e) {
                     if (e.isRateLimited()) {
@@ -568,12 +647,19 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
         return result;
     }
 
+    private static void addValue(Map<String, Double> values, String key, @Nullable Double value) {
+        if (value != null) {
+            values.merge(key, value, Double::sum);
+        }
+    }
+
     /**
-     * Sums the daily buckets into yesterday [0] and today [1]. A tolerance of one hour covers buckets whose start is
-     * reported in a different offset around daylight saving changes.
+     * Sums the daily buckets into yesterday [0] and today [1], null if there is no value for that day. A tolerance of
+     * one hour covers buckets whose start is reported in a different offset around daylight saving changes.
      */
-    private static double[] splitBuckets(JsonElement response, Instant startOfToday) {
-        double[] result = new double[2];
+    static @Nullable Double[] splitBuckets(JsonElement response, Instant startOfToday) {
+        @Nullable
+        Double[] result = new @Nullable Double[2];
         if (!response.isJsonObject()) {
             return result;
         }
@@ -581,7 +667,9 @@ public class MyVaillantAccountHandler extends BaseBridgeHandler {
             Double value = JsonUtil.num(bucket, "value");
             Instant start = JsonUtil.instant(bucket, "startDate");
             if (value != null && start != null) {
-                result[start.isBefore(startOfToday.minusSeconds(3600)) ? 0 : 1] += value;
+                int day = start.isBefore(startOfToday.minusSeconds(3600)) ? 0 : 1;
+                Double sum = result[day];
+                result[day] = sum == null ? value : sum + value;
             }
         }
         return result;

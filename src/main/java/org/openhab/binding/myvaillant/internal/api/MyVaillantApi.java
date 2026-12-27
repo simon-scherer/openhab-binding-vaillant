@@ -87,7 +87,8 @@ public class MyVaillantApi {
     /** Cookie jar for the identity host, see class comment. */
     private final Map<String, String> cookies = new LinkedHashMap<>();
 
-    private HttpClient httpClient;
+    private volatile HttpClient httpClient;
+    private volatile boolean closed = false;
     private @Nullable String accessToken;
     private @Nullable String refreshToken;
     private Instant accessTokenExpires = Instant.EPOCH;
@@ -109,6 +110,12 @@ public class MyVaillantApi {
                 .connectTimeout(TIMEOUT).build();
     }
 
+    /** Aborts running requests and releases the HTTP client. The instance cannot be used afterwards. */
+    public void close() {
+        closed = true;
+        httpClient.shutdownNow();
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Authentication
     // ---------------------------------------------------------------------------------------------------------------
@@ -118,7 +125,12 @@ public class MyVaillantApi {
      * credentials and exchanges the returned authorization code for tokens.
      */
     public synchronized void login() throws MyVaillantApiException {
+        if (closed) {
+            throw new MyVaillantApiException("Client is closed");
+        }
+        HttpClient oldClient = httpClient;
         httpClient = newHttpClient();
+        oldClient.shutdown(); // requests still running on it are completed
         synchronized (cookies) {
             cookies.clear();
         }
@@ -182,7 +194,6 @@ public class MyVaillantApi {
                         loginResponse.statusCode(),
                         location != null ? location.replaceAll("code=[^&]*", "code=***") : "-",
                         form.containsKey("altcha"), cookieNames(), error.reason(), error.detail());
-                logger.trace("Login response body: {}", loginResponse.body());
                 String detail = error.detail();
                 switch (error.reason()) {
                     case INVALID_CREDENTIALS:
@@ -615,7 +626,7 @@ public class MyVaillantApi {
         }
         HttpRequest request = builder.timeout(TIMEOUT).build();
         try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = transmit(request);
             if (identityHost) {
                 storeCookies(response.headers().allValues("Set-Cookie"));
             }
@@ -626,6 +637,14 @@ public class MyVaillantApi {
             Thread.currentThread().interrupt();
             throw new MyVaillantApiException("Interrupted", e);
         }
+    }
+
+    /** Sends the request, replaced in tests. */
+    HttpResponse<String> transmit(HttpRequest request) throws IOException, InterruptedException {
+        if (closed) {
+            throw new IOException("Client is closed");
+        }
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static boolean isIdentityHost(URI uri) {
@@ -654,7 +673,7 @@ public class MyVaillantApi {
                 }
                 boolean expired = value.isEmpty();
                 for (int i = 1; i < parts.length; i++) {
-                    String attribute = parts[i].trim().toLowerCase();
+                    String attribute = parts[i].trim().toLowerCase(Locale.ROOT);
                     if (attribute.startsWith("max-age=")) {
                         try {
                             expired |= Long.parseLong(attribute.substring(8).trim()) <= 0;

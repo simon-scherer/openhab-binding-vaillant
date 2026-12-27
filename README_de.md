@@ -39,13 +39,13 @@ unter Umständen beide Versionen.
 
 ## Things
 
-| Thing     | Beschreibung                                                                    |
-|-----------|---------------------------------------------------------------------------------|
-| `account` | Bridge: Anmeldung an der myVAILLANT-Cloud, fragt alle Anlagen des Kontos ab     |
+| Thing     | Beschreibung                                                                                |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `account` | Bridge: Anmeldung an der myVAILLANT-Cloud, fragt alle Anlagen des Kontos ab                 |
 | `system`  | Bridge: eine Anlage mit Außentemperatur, Wasserdruck, Abwesenheit, Störungen, Energiewerten |
-| `zone`    | Heizzone: Raumtemperatur, Betriebsart, Solltemperaturen, Quick Veto             |
-| `circuit` | Heizkreis: Vorlauftemperaturen, Heizkurve                                       |
-| `dhw`     | Warmwasserspeicher: Temperatur, Sollwert, Betriebsart, Boost                    |
+| `zone`    | Heizzone: Raumtemperatur, Betriebsart, Solltemperaturen, Quick Veto                         |
+| `circuit` | Heizkreis: Vorlauftemperaturen, Heizkurve                                                   |
+| `dhw`     | Warmwasserspeicher: Temperatur, Sollwert, Betriebsart, Boost                                |
 
 Sobald die `account`-Bridge online ist, erscheinen ihre Anlagen im Posteingang (Inbox). Ist eine `system`-Bridge
 angelegt, erscheinen deren Zonen, Heizkreise und Warmwasserspeicher. Alternativ lassen sich alle Things per
@@ -62,17 +62,17 @@ multiMATIC VRC 700. Beide nutzen die Binding-ID `myvaillant`, deshalb darf nur e
 
 ### `account`
 
-| Parameter               | Beschreibung                                                                          | Standard   |
-|-------------------------|---------------------------------------------------------------------------------------|------------|
-| `username`              | E-Mail-Adresse des myVAILLANT-Kontos                                                  | (Pflicht)  |
-| `password`              | Passwort des myVAILLANT-Kontos                                                        | (Pflicht)  |
-| `brand`                 | `vaillant`, `sdbg` (Saunier Duval), `bulex`, `glow-worm`, `demirdokum`                | `vaillant` |
-| `country`               | Land des Kontos, z. B. `germany`, `austria`                                           | `germany`  |
-| `refreshInterval`       | Abfrageintervall des Anlagenzustands in Sekunden (min. 60)                            | 300        |
-| `energyRefreshInterval` | Energiestatistik in Minuten; 1440 = einmal täglich um 01:30, 0 = aus                  | 1440       |
-| `quickVetoDurationInHours` | Dauer eines Quick Veto in Stunden                                                | 3          |
-| `holidayDurationInDays` | Dauer der Abwesenheit beim Einschalten in Tagen                                       | 365        |
-| `holidaySetpoint`       | Raumtemperatur während der Abwesenheit (nur VRC 700)                                  | 15         |
+| Parameter                  | Beschreibung                                                           | Standard   |
+| -------------------------- | ---------------------------------------------------------------------- | ---------- |
+| `username`                 | E-Mail-Adresse des myVAILLANT-Kontos                                   | (Pflicht)  |
+| `password`                 | Passwort des myVAILLANT-Kontos                                         | (Pflicht)  |
+| `brand`                    | `vaillant`, `sdbg` (Saunier Duval), `bulex`, `glow-worm`, `demirdokum` | `vaillant` |
+| `country`                  | Land des Kontos, z. B. `germany`, `austria`                            | `germany`  |
+| `refreshInterval`          | Abfrageintervall des Anlagenzustands in Sekunden (min. 60)             | 300        |
+| `energyRefreshInterval`    | Energiestatistik in Minuten; 1440 = einmal täglich um 01:30, 0 = aus   | 1440       |
+| `quickVetoDurationInHours` | Dauer eines Quick Veto in Stunden                                      | 3          |
+| `holidayDurationInDays`    | Dauer der Abwesenheit beim Einschalten in Tagen                        | 365        |
+| `holidaySetpoint`          | Raumtemperatur während der Abwesenheit (nur VRC 700)                   | 15         |
 
 #### API-Kontingent
 
@@ -93,14 +93,14 @@ gesperrt wird.
 
 ### `system`
 
-| Parameter  | Beschreibung                                    |
-|------------|-------------------------------------------------|
-| `systemId` | ID der Anlage (wird von der Discovery gesetzt)  |
+| Parameter  | Beschreibung                                   |
+| ---------- | ---------------------------------------------- |
+| `systemId` | ID der Anlage (wird von der Discovery gesetzt) |
 
 ### `zone`, `circuit`, `dhw`
 
 | Parameter      | Thing            | Beschreibung                                                    | Standard     |
-|----------------|------------------|-----------------------------------------------------------------|--------------|
+| -------------- | ---------------- | --------------------------------------------------------------- | ------------ |
 | `index`        | zone/circuit/dhw | Index der Zone / des Heizkreises / des Speichers                | 0 (dhw: 255) |
 | `allowChanges` | circuit          | Änderungen an Heizkurve, Mindestvorlauf und Heizgrenze erlauben | false        |
 
@@ -112,74 +112,74 @@ Fachhandwerker-Einstellungen nicht versehentlich über die Oberfläche oder eine
 
 ### `system`
 
-| Kanal                          | Typ                | RW | Beschreibung                                  |
-|--------------------------------|--------------------|----|-----------------------------------------------|
-| `online`                       | Switch             | R  | Internetmodul mit der Cloud verbunden         |
-| `outdoor-temperature`           | Number:Temperature | R  | Außentemperatur                               |
-| `outdoor-temperature-average-24h` | Number:Temperature | R  | Außentemperatur, 24-h-Mittel                  |
-| `water-pressure`                | Number:Pressure    | R  | Wasserdruck der Anlage                        |
-| `system-flow-temperature`        | Number:Temperature | R  | Systemvorlauf (nicht beim VRC 700)            |
-| `energy-manager-state`           | String             | R  | `STANDBY`, `HEATING`, `DHW`, `COOLING`        |
-| `holiday`                     | Switch             | RW | Abwesenheit / Urlaub                          |
-| `holiday-end`                  | DateTime           | R  | Ende der Abwesenheit                          |
-| `has-trouble-codes`            | Switch             | R  | Mindestens eine Störung gemeldet              |
-| `trouble-codes`                 | String             | R  | Aktive Fehlercodes                            |
-| `energy-consumed-heating`        | Number:Energy      | R  | Strom Heizen heute                            |
-| `energy-consumed-dhw`            | Number:Energy      | R  | Strom Warmwasser heute                        |
-| `energy-environment-heating`     | Number:Energy      | R  | Umweltenergie Heizen heute                    |
-| `energy-environment-dhw`         | Number:Energy      | R  | Umweltenergie Warmwasser heute                |
-| `energy-generated-heating`       | Number:Energy      | R  | Wärme Heizen heute                            |
-| `energy-generated-dhw`           | Number:Energy      | R  | Wärme Warmwasser heute                        |
-| `cop-today`                     | Number             | R  | Arbeitszahl heute (Wärme / Strom)             |
-| `energy-consumed-yesterday`      | Number:Energy      | R  | Strom gestern (Heizen + Warmwasser)           |
-| `energy-environment-yesterday`   | Number:Energy      | R  | Umweltenergie gestern                         |
-| `energy-generated-yesterday`     | Number:Energy      | R  | Wärme gestern                                 |
-| `cop-yesterday`                 | Number             | R  | Arbeitszahl gestern                           |
+| Kanal                             | Typ                | RW  | Beschreibung                           |
+| --------------------------------- | ------------------ | --- | -------------------------------------- |
+| `online`                          | Switch             | R   | Internetmodul mit der Cloud verbunden  |
+| `outdoor-temperature`             | Number:Temperature | R   | Außentemperatur                        |
+| `outdoor-temperature-average-24h` | Number:Temperature | R   | Außentemperatur, 24-h-Mittel           |
+| `water-pressure`                  | Number:Pressure    | R   | Wasserdruck der Anlage                 |
+| `system-flow-temperature`         | Number:Temperature | R   | Systemvorlauf (nicht beim VRC 700)     |
+| `energy-manager-state`            | String             | R   | `STANDBY`, `HEATING`, `DHW`, `COOLING` |
+| `holiday`                         | Switch             | RW  | Abwesenheit / Urlaub                   |
+| `holiday-end`                     | DateTime           | R   | Ende der Abwesenheit                   |
+| `has-trouble-codes`               | Switch             | R   | Mindestens eine Störung gemeldet       |
+| `trouble-codes`                   | String             | R   | Aktive Fehlercodes                     |
+| `energy-consumed-heating`         | Number:Energy      | R   | Strom Heizen heute                     |
+| `energy-consumed-dhw`             | Number:Energy      | R   | Strom Warmwasser heute                 |
+| `energy-environment-heating`      | Number:Energy      | R   | Umweltenergie Heizen heute             |
+| `energy-environment-dhw`          | Number:Energy      | R   | Umweltenergie Warmwasser heute         |
+| `energy-generated-heating`        | Number:Energy      | R   | Wärme Heizen heute                     |
+| `energy-generated-dhw`            | Number:Energy      | R   | Wärme Warmwasser heute                 |
+| `cop-today`                       | Number             | R   | Arbeitszahl heute (Wärme / Strom)      |
+| `energy-consumed-yesterday`       | Number:Energy      | R   | Strom gestern (Heizen + Warmwasser)    |
+| `energy-environment-yesterday`    | Number:Energy      | R   | Umweltenergie gestern                  |
+| `energy-generated-yesterday`      | Number:Energy      | R   | Wärme gestern                          |
+| `cop-yesterday`                   | Number             | R   | Arbeitszahl gestern                    |
 
 Die Umweltenergie wird als Wärme minus Strom berechnet (das spart API-Aufrufe).
 
 ### `zone`
 
-| Kanal                  | Typ                  | RW | Beschreibung                                                        |
-|------------------------|----------------------|----|---------------------------------------------------------------------|
-| `current-room-temperature`   | Number:Temperature   | R  | Raumtemperatur (nur mit Raumfühler im Regler)                       |
-| `current-room-humidity`      | Number:Dimensionless | R  | Luftfeuchtigkeit                                                    |
-| `desired-room-temperature-setpoint`   | Number:Temperature   | R  | Aktuelle Solltemperatur der Zone                                    |
-| `heating-state`         | String               | R  | `IDLE`, `HEATING_UP`, `COOLING_DOWN`                                |
-| `current-special-function`      | String               | R  | `NONE`, `QUICK_VETO`, `HOLIDAY`, `SYSTEM_OFF`, `ONE_DAY_HOLIDAY`, … |
-| `operation-mode-heating`          | String               | RW | `TIME_CONTROLLED`, `MANUAL`, `OFF` (VRC 700: `AUTO`, `DAY`, `SET_BACK`, `OFF`) |
-| `manual-mode-setpoint-heating`       | Number:Temperature   | RW | Temperatur im manuellen Betrieb (VRC 700: Tagtemperatur)            |
-| `set-back-temperature`   | Number:Temperature   | RW | Absenktemperatur                                                    |
-| `quick-veto`            | Switch               | RW | Quick Veto aktiv; ON startet mit der aktuellen Solltemperatur, OFF beendet |
-| `quick-veto-temperature` | Number:Temperature   | RW | Ein Wert startet oder ändert ein Quick Veto                         |
-| `quick-veto-end`         | DateTime             | R  | Ende des Quick Veto                                                 |
-| `operation-mode-cooling`          | String               | RW | Betriebsart Kühlen (nur Anlagen mit Kühlung)                        |
+| Kanal                               | Typ                  | RW  | Beschreibung                                                                   |
+| ----------------------------------- | -------------------- | --- | ------------------------------------------------------------------------------ |
+| `current-room-temperature`          | Number:Temperature   | R   | Raumtemperatur (nur mit Raumfühler im Regler)                                  |
+| `current-room-humidity`             | Number:Dimensionless | R   | Luftfeuchtigkeit                                                               |
+| `desired-room-temperature-setpoint` | Number:Temperature   | R   | Aktuelle Solltemperatur der Zone                                               |
+| `heating-state`                     | String               | R   | `IDLE`, `HEATING_UP`, `COOLING_DOWN`                                           |
+| `current-special-function`          | String               | R   | `NONE`, `QUICK_VETO`, `HOLIDAY`, `SYSTEM_OFF`, `ONE_DAY_HOLIDAY`, …            |
+| `operation-mode-heating`            | String               | RW  | `TIME_CONTROLLED`, `MANUAL`, `OFF` (VRC 700: `AUTO`, `DAY`, `SET_BACK`, `OFF`) |
+| `manual-mode-setpoint-heating`      | Number:Temperature   | RW  | Temperatur im manuellen Betrieb (VRC 700: Tagtemperatur)                       |
+| `set-back-temperature`              | Number:Temperature   | RW  | Absenktemperatur                                                               |
+| `quick-veto`                        | Switch               | RW  | Quick Veto aktiv; ON startet mit der aktuellen Solltemperatur, OFF beendet     |
+| `quick-veto-temperature`            | Number:Temperature   | RW  | Ein Wert startet oder ändert ein Quick Veto                                    |
+| `quick-veto-end`                    | DateTime             | R   | Ende des Quick Veto                                                            |
+| `operation-mode-cooling`            | String               | RW  | Betriebsart Kühlen (nur Anlagen mit Kühlung)                                   |
 
 Die auswählbaren Betriebsarten passen sich automatisch an den Regler an.
 
 ### `circuit`
 
-| Kanal                | Typ                | RW | Beschreibung                                         |
-|----------------------|--------------------|----|------------------------------------------------------|
-| `circuit-state`       | String             | R  | `HEATING`, `COOLING`, `STANDBY`                      |
-| `current-flow-temperature`    | Number:Temperature | R  | Aktuelle Vorlauftemperatur                           |
-| `flow-temperature-setpoint`       | Number:Temperature | R  | Vorlauf-Solltemperatur                               |
-| `heating-curve`       | Number             | RW | Heizkurve (benötigt `allowChanges`)                  |
-| `min-flow-temperature-setpoint` | Number:Temperature | RW | Mindestvorlauftemperatur (benötigt `allowChanges`)   |
-| `max-flow-temperature-setpoint` | Number:Temperature | R  | Maximale Vorlauftemperatur                           |
-| `heat-demand-limited-by-outside-temperature`    | Number:Temperature | RW | Heizgrenze Außentemperatur (benötigt `allowChanges`) |
-| `calculated-energy-manager-state`    | String             | R  | Zustand laut Energiemanager                          |
-| `cooling-allowed`     | Switch             | R  | Kühlen für diesen Heizkreis erlaubt                  |
+| Kanal                                        | Typ                | RW  | Beschreibung                                         |
+| -------------------------------------------- | ------------------ | --- | ---------------------------------------------------- |
+| `circuit-state`                              | String             | R   | `HEATING`, `COOLING`, `STANDBY`                      |
+| `current-flow-temperature`                   | Number:Temperature | R   | Aktuelle Vorlauftemperatur                           |
+| `flow-temperature-setpoint`                  | Number:Temperature | R   | Vorlauf-Solltemperatur                               |
+| `heating-curve`                              | Number             | RW  | Heizkurve (benötigt `allowChanges`)                  |
+| `min-flow-temperature-setpoint`              | Number:Temperature | RW  | Mindestvorlauftemperatur (benötigt `allowChanges`)   |
+| `max-flow-temperature-setpoint`              | Number:Temperature | R   | Maximale Vorlauftemperatur                           |
+| `heat-demand-limited-by-outside-temperature` | Number:Temperature | RW  | Heizgrenze Außentemperatur (benötigt `allowChanges`) |
+| `calculated-energy-manager-state`            | String             | R   | Zustand laut Energiemanager                          |
+| `cooling-allowed`                            | Switch             | R   | Kühlen für diesen Heizkreis erlaubt                  |
 
 ### `dhw`
 
-| Kanal                | Typ                | RW | Beschreibung                                           |
-|----------------------|--------------------|----|--------------------------------------------------------|
-| `current-temperature` | Number:Temperature | R  | Speichertemperatur                                     |
-| `tapping-setpoint`           | Number:Temperature | RW | Warmwasser-Sollwert (während eines Boosts nicht möglich) |
-| `operation-mode`      | String             | RW | `TIME_CONTROLLED`, `MANUAL`, `OFF` (VRC 700: `AUTO`, `DAY`, `OFF`) |
-| `boost`              | Switch             | RW | Einmalige Speicherladung                               |
-| `current-special-function`    | String             | R  | `REGULAR`, `CYLINDER_BOOST`, …                         |
+| Kanal                      | Typ                | RW  | Beschreibung                                                       |
+| -------------------------- | ------------------ | --- | ------------------------------------------------------------------ |
+| `current-temperature`      | Number:Temperature | R   | Speichertemperatur                                                 |
+| `tapping-setpoint`         | Number:Temperature | RW  | Warmwasser-Sollwert (während eines Boosts nicht möglich)           |
+| `operation-mode`           | String             | RW  | `TIME_CONTROLLED`, `MANUAL`, `OFF` (VRC 700: `AUTO`, `DAY`, `OFF`) |
+| `boost`                    | Switch             | RW  | Einmalige Speicherladung                                           |
+| `current-special-function` | String             | R   | `REGULAR`, `CYLINDER_BOOST`, …                                     |
 
 Änderungen übernimmt die Cloud mit Verzögerung; das Binding liest die Daten 10 Sekunden nach jedem Befehl neu.
 

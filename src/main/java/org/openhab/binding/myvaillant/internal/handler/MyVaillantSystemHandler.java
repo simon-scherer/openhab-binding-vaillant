@@ -18,6 +18,7 @@ import static org.openhab.binding.myvaillant.internal.handler.StateUtil.*;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -196,11 +197,7 @@ public class MyVaillantSystemHandler extends BaseBridgeHandler {
         updateState(CHANNEL_ENERGY_ENVIRONMENT_DHW, energy(energy, "DOMESTIC_HOT_WATER_EARNED_ENVIRONMENT_ENERGY"));
         updateState(CHANNEL_ENERGY_GENERATED_HEATING, energy(energy, "HEATING_HEAT_GENERATED"));
         updateState(CHANNEL_ENERGY_GENERATED_DHW, energy(energy, "DOMESTIC_HOT_WATER_HEAT_GENERATED"));
-        double consumedToday = energy.getOrDefault("HEATING_CONSUMED_ELECTRICAL_ENERGY", 0.0)
-                + energy.getOrDefault("DOMESTIC_HOT_WATER_CONSUMED_ELECTRICAL_ENERGY", 0.0);
-        double generatedToday = energy.getOrDefault("HEATING_HEAT_GENERATED", 0.0)
-                + energy.getOrDefault("DOMESTIC_HOT_WATER_HEAT_GENERATED", 0.0);
-        updateState(CHANNEL_COP_TODAY, cop(generatedToday, consumedToday));
+        updateState(CHANNEL_COP_TODAY, cop(energy, ""));
 
         // Energy yesterday (complete day, keys with prefix Y_)
         updateState(CHANNEL_ENERGY_CONSUMED_YESTERDAY, energySum(energy, "Y_HEATING_CONSUMED_ELECTRICAL_ENERGY",
@@ -209,15 +206,28 @@ public class MyVaillantSystemHandler extends BaseBridgeHandler {
                 energySum(energy, "Y_HEATING_HEAT_GENERATED", "Y_DOMESTIC_HOT_WATER_HEAT_GENERATED"));
         updateState(CHANNEL_ENERGY_ENVIRONMENT_YESTERDAY, energySum(energy, "Y_HEATING_EARNED_ENVIRONMENT_ENERGY",
                 "Y_DOMESTIC_HOT_WATER_EARNED_ENVIRONMENT_ENERGY"));
-        double consumedYesterday = energy.getOrDefault("Y_HEATING_CONSUMED_ELECTRICAL_ENERGY", 0.0)
-                + energy.getOrDefault("Y_DOMESTIC_HOT_WATER_CONSUMED_ELECTRICAL_ENERGY", 0.0);
-        double generatedYesterday = energy.getOrDefault("Y_HEATING_HEAT_GENERATED", 0.0)
-                + energy.getOrDefault("Y_DOMESTIC_HOT_WATER_HEAT_GENERATED", 0.0);
-        updateState(CHANNEL_COP_YESTERDAY, cop(generatedYesterday, consumedYesterday));
+        updateState(CHANNEL_COP_YESTERDAY, cop(energy, "Y_"));
     }
 
-    /** Coefficient of performance (heat generated / electricity consumed), rounded to two decimals. */
-    private static State cop(double generated, double consumed) {
+    /**
+     * Coefficient of performance (heat generated / electricity consumed), rounded to two decimals. UNDEF if one of the
+     * two values is missing for heating or hot water, because the result would be wrong.
+     */
+    static State cop(Map<String, Double> energy, String prefix) {
+        double generated = 0;
+        double consumed = 0;
+        for (String mode : new String[] { "HEATING", "DOMESTIC_HOT_WATER" }) {
+            Double heat = energy.get(prefix + mode + "_HEAT_GENERATED");
+            Double electricity = energy.get(prefix + mode + "_CONSUMED_ELECTRICAL_ENERGY");
+            if (heat == null && electricity == null) {
+                continue;
+            }
+            if (heat == null || electricity == null) {
+                return UnDefType.UNDEF;
+            }
+            generated += heat;
+            consumed += electricity;
+        }
         return consumed > 0 && generated > 0 ? new DecimalType(Math.round(generated / consumed * 100.0) / 100.0)
                 : UnDefType.UNDEF;
     }
@@ -240,7 +250,7 @@ public class MyVaillantSystemHandler extends BaseBridgeHandler {
 
     private void updateSystemProperties(SystemData system, JsonObject json) {
         Map<String, String> properties = new HashMap<>(editProperties());
-        putIfNotNull(properties, PROPERTY_CONTROL_IDENTIFIER, system.controlIdentifier.name().toLowerCase());
+        putIfNotNull(properties, PROPERTY_CONTROL_IDENTIFIER, system.controlIdentifier.name().toLowerCase(Locale.ROOT));
         putIfNotNull(properties, PROPERTY_CONTROLLER_TYPE, JsonUtil.str(json, "controllerType"));
         putIfNotNull(properties, PROPERTY_GATEWAY, system.getGatewayName());
         putIfNotNull(properties, Thing.PROPERTY_FIRMWARE_VERSION, system.getFirmwareVersion());

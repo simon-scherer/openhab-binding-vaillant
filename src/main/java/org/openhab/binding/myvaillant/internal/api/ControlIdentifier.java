@@ -12,6 +12,8 @@
  */
 package org.openhab.binding.myvaillant.internal.api;
 
+import java.util.Locale;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
@@ -33,7 +35,7 @@ public enum ControlIdentifier {
         if (value == null) {
             return TLI;
         }
-        return switch (value.toLowerCase()) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
             case "tli" -> TLI;
             case "vrc700" -> VRC700;
             case "scf" -> SCF;

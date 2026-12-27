@@ -1,6 +1,8 @@
 name: Build
 
 # Builds the binding with Maven inside an openhab-addons checkout of OPENHAB_VERSION.
+# It is built and tested with the oldest supported and the current openHAB version; the released JAR comes from the
+# older one (OPENHAB_VERSION of the first matrix entry) and runs on both.
 # The binding has its own version (<binding.version> in pom.xml, e.g. 0.9.1), independent of the openHAB version.
 # A release is created for a pushed tag v<version> or a manual run with that tag; the tag must match pom.xml.
 # Tags/versions starting with 0. become pre-releases.
@@ -21,12 +23,18 @@ permissions:
   contents: write
 
 env:
-  OPENHAB_VERSION: "5.2.5"
+  RELEASE_OPENHAB_VERSION: "5.2.5"
   BUNDLE: org.openhab.binding.myvaillant
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        openhab: ["5.2.5", "5.3.0"]
+    env:
+      OPENHAB_VERSION: ${{ matrix.openhab }}
     steps:
       - name: Checkout binding
         uses: actions/checkout@v4
@@ -47,6 +55,12 @@ jobs:
           ref: ${{ env.OPENHAB_VERSION }}
           path: openhab-addons
           fetch-depth: 1
+
+      - name: Check Markdown with the openHAB rules
+        run: |
+          cp openhab-addons/.github/markdownlint.yaml binding/.markdownlint.yaml
+          cd binding && npx --yes markdownlint-cli2 README.md README_de.md
+          rm .markdownlint.yaml
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -77,11 +91,11 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: org.openhab.binding.myvaillant-${{ env.BINDING_VERSION }}
+          name: org.openhab.binding.myvaillant-${{ env.BINDING_VERSION }}-openhab-${{ matrix.openhab }}
           path: out/*.jar
 
       - name: Check release tag
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
+        if: matrix.openhab == env.RELEASE_OPENHAB_VERSION && (startsWith(github.ref, 'refs/tags/v') || inputs.release != '')
         run: |
           TAG="${{ inputs.release || github.ref_name }}"
           if [ "$TAG" != "v$BINDING_VERSION" ]; then
@@ -90,7 +104,7 @@ jobs:
           fi
 
       - name: Create release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
+        if: matrix.openhab == env.RELEASE_OPENHAB_VERSION && (startsWith(github.ref, 'refs/tags/v') || inputs.release != '')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release || github.ref_name }}
@@ -100,6 +114,6 @@ jobs:
           files: out/*.jar
           generate_release_notes: true
           body: |
-            myVAILLANT binding for openHAB. Version ${{ env.BINDING_VERSION }}, built for openHAB ${{ env.OPENHAB_VERSION }} (works with openHAB 5.2.x).
+            myVAILLANT binding for openHAB. Version ${{ env.BINDING_VERSION }}, built for openHAB ${{ env.OPENHAB_VERSION }} (also tested with openHAB 5.3.0).
             Tested with a Vaillant flexoTHERM exclusive, multiMATIC VRC 700 and sensoNET VR 921. Uses the unofficial myVAILLANT cloud API.
             Installation: remove an older version of the binding from the `addons` folder of openHAB and copy this JAR into it. See README.md for configuration.

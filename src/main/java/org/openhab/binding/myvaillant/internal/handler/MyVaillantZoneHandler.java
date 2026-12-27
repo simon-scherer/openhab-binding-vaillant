@@ -78,11 +78,7 @@ public class MyVaillantZoneHandler extends MyVaillantBaseChildHandler {
         updateState(CHANNEL_HEATING_STATE, string(JsonUtil.str(zone, "heatingState")));
         updateState(CHANNEL_SPECIAL_FUNCTION, string(specialFunction));
         updateState(CHANNEL_HEATING_MODE, string(JsonUtil.str(heating, "operationModeHeating")));
-        // the VRC700 calls the manual setpoint "day temperature"
-        Double manualSetpoint = system.controlIdentifier == ControlIdentifier.VRC700
-                ? JsonUtil.num(heating, "dayTemperatureHeating")
-                : JsonUtil.num(heating, "manualModeSetpointHeating");
-        updateState(CHANNEL_MANUAL_SETPOINT, temperature(manualSetpoint));
+        updateState(CHANNEL_MANUAL_SETPOINT, temperature(manualSetpoint(system, heating)));
         updateState(CHANNEL_SET_BACK_TEMPERATURE, temperature(JsonUtil.num(heating, "setBackTemperature")));
         updateState(CHANNEL_QUICK_VETO, OnOffType.from(quickVeto));
         updateState(CHANNEL_QUICK_VETO_TEMPERATURE,
@@ -91,6 +87,12 @@ public class MyVaillantZoneHandler extends MyVaillantBaseChildHandler {
                 quickVeto ? dateTime(JsonUtil.instant(zone, "quickVetoEndDateTime")) : UnDefType.UNDEF);
         updateState(CHANNEL_COOLING_MODE,
                 cooling == null ? UnDefType.UNDEF : string(JsonUtil.str(cooling, "operationModeCooling")));
+    }
+
+    /** Setpoint of the manual mode, the VRC700 calls it "day temperature". */
+    private static @Nullable Double manualSetpoint(SystemData system, @Nullable JsonObject heating) {
+        return JsonUtil.num(heating, system.controlIdentifier == ControlIdentifier.VRC700 ? "dayTemperatureHeating"
+                : "manualModeSetpointHeating");
     }
 
     @Override
@@ -144,7 +146,7 @@ public class MyVaillantZoneHandler extends MyVaillantBaseChildHandler {
                     // start a quick veto with the current target temperature
                     Double target = JsonUtil.num(zone, "desiredRoomTemperatureSetpointHeating");
                     if (target == null || target <= 0) {
-                        target = JsonUtil.num(JsonUtil.obj(zone, "heating"), "manualModeSetpointHeating");
+                        target = manualSetpoint(system, JsonUtil.obj(zone, "heating"));
                     }
                     if (target != null && target > 0) {
                         double temperature = target;
